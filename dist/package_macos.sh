@@ -10,8 +10,8 @@ rm -rf dist
 mkdir -p dist
 
 # 2. Build the release binary
-echo "Compiling the application in release mode..."
-cargo build --release
+# echo "Compiling the application in release mode..."
+# cargo build --release
 
 # Check if target binary exists
 BINARY_PATH="target/release/SnITCH"

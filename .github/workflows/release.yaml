@@ -49,8 +49,8 @@ jobs:
     - name: Build macOS release and DMG
       if: ${{ runner.os == 'macOS' }}
       run: |
-        chmod +x package_macos.sh
-        ./package_macos.sh
+        chmod +x ./dist/package_macos.sh
+        ./dist/package_macos.sh
 
     - name: Upload binaries to release
       uses: svenstaro/upload-release-action@v2
