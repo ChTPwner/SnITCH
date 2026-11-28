@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if [[ ! "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z][A-Za-z0-9]*)?$ ]]; then
+  echo "Unsupported release tag: $RELEASE_TAG" >&2
+  exit 1
+fi
+
+version="${RELEASE_TAG#v}"
+pkgver="${version/-/}"
+target_dir="/tmp/aur-repo"
+mkdir -p "$target_dir"
+binary_url="https://github.com/ChTPwner/SnITCH/releases/download/${RELEASE_TAG}/SnITCH-linux-x86_64"
+curl --fail --location --silent --show-error \
+  "$binary_url" \
+  --output "$target_dir/SnITCH-linux-x86_64"
+cp dist/arch/SnITCH.desktop "$target_dir/SnITCH.desktop"
+cp images/icon.png "$target_dir/SnITCH.png"
+
+python dist/arch/render-pkgbuild-metadata.py "$pkgver" "$RELEASE_TAG"
