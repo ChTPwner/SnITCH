@@ -77,14 +77,14 @@ impl InputViewer {
                         if !l.is_empty() {
                             s.attach(&l[0])?;
                             let msg = format!("Attached to {}", l[0]);
-                            println!("{}", msg);
+                            log::info!("{}", msg);
                         } else {
                             self.error_message =
                                 Some("Not attached to usb2snes compatible endpoint".to_string());
                         }
                     }
                     Err(_) => {
-                        println!("No device available");
+                        log::warn!("No device available");
                         return Ok(Some(s));
                     }
                 }
@@ -173,11 +173,9 @@ impl event::EventHandler for InputViewer {
         }
 
         if self.error_message != self.prev_error_message {
-            let deb = match &self.error_message {
-                Some(s) => s,
-                None => "",
-            };
-            println!("{}", deb);
+            if let Some(ref deb) = self.error_message {
+                log::error!("{}", deb);
+            }
             self.prev_error_message = self.error_message.clone();
         }
         let window_title = format!("{} - {}", APP_NAME, self.controller.layout_name);

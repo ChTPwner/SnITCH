@@ -22,6 +22,90 @@ NOTE: Tested working with
 - [snes9x-emunwa](https://github.com/Skarsnik/snes9x-emunwa)
 - [bsnes-plus](https://github.com/black-sliver/bsnes-plus.git) but NOT with the Default layout.
 
+### Skins
+
+> [!WARNING]
+> Snitch won't start without finding skins to load!
+
+Retrospy compatible skins.
+
+You can find great skins here:
+
+- <https://github.com/developwisely/squabbler-retrospy-nintendospy-skins>
+- <https://proximitysound.itch.io/skins>
+
+## Installation
+
+Download SnITCH from the [latest GitHub release](https://github.com/ChTPwner/SnITCH/releases/latest).
+
+### Windows
+
+1. Download `SnITCH-windows-x86_64.exe`.
+2. Move the executable to a permanent location, such as `C:\Program Files\SnITCH\`, if desired.
+3. Start `SnITCH-windows-x86_64.exe`.
+
+Windows SmartScreen or antivirus software may warn about an unsigned executable.
+Only continue if you downloaded the file from the official release link above.
+
+### macOS
+
+1. Determine whether your Mac uses Apple Silicon or Intel:
+   - Apple Silicon: download `SnITCH-arm64.dmg`
+   - Intel: download `SnITCH-x86_64.dmg`
+2. Open the DMG file and drag `SnITCH.app` into `/Applications`.
+3. Copy the settings template files included to where you want them to be
+4. Update the templates with your personal configuration. [Section Title](#configuration)
+5. Start SnITCH from `/Applications` or Launchpad.
+
+The macOS release is ad-hoc signed but not notarized.
+If Gatekeeper blocks the app, open **System Settings > Privacy & Security**, allow SnITCH to run, and then open it again.
+
+### Linux
+
+#### Flatpak (recommended)
+
+Add the official SnITCH repository and install the application:
+
+```sh
+flatpak remote-add --if-not-exists snitch https://ChTPwner.github.io/SnITCH/snitch.flatpakrepo
+flatpak install snitch io.github.ChTPwner.SnITCH
+```
+
+Launch SnITCH from your desktop application's menu or run:
+
+```sh
+flatpak run io.github.ChTPwner.SnITCH
+```
+
+Update the application together with your other Flatpak packages:
+
+```sh
+flatpak update
+```
+
+#### Arch Linux
+
+Install the [AUR package](https://aur.archlinux.org/packages/snitch-input-display) with an AUR helper, for example:
+
+```sh
+yay -S snitch-input-display
+```
+
+The package update workflow starts when a version tag is created.
+It waits for the `SnITCH-linux-amd64` release asset before publishing.
+Prerelease tags such as `v1.0.1-rc2` are published with an Arch-compatible package version (`1.0.1rc2`).
+Repository maintainers must configure the `AUR_SSH_PRIVATE_KEY` Actions secret with an authorized SSH key.
+
+#### Direct binary
+
+1. Download `SnITCH-linux-x86_64`.
+2. Mark it as executable and run it:
+
+```sh
+chmod +x SnITCH-linux-x86_64
+./SnITCH-linux-x86_64
+```
+
 ### Configuration File
 
 A configuration file named "settings.toml" at this location (see below for details):
@@ -30,14 +114,21 @@ A configuration file named "settings.toml" at this location (see below for detai
 - MacOS: $HOME/Library/Application Support/SnITCH
 - Linux: $HOME/.config/SnITCH
 
-### Skins
+### Log File
 
-Retrospy compatible skins.
+SnITCH writes its log to `SnITCH.log` in the same application configuration directory:
 
-You can find great skins here:
+- Windows: `%localappdata%\SnITCH\SnITCH.log`
+- MacOS: `$HOME/Library/Application Support/SnITCH/SnITCH.log`
+- Linux: `$HOME/.config/SnITCH/SnITCH.log`
 
-- <https://github.com/developwisely/squabbler-retrospy-nintendospy-skins>
-- <https://proximitysound.itch.io/skins>
+You can use a custom log location by setting `log_path` in `settings.toml`:
+
+```toml
+log_path = '/path/to/SnITCH.log'
+```
+
+<a id="configuration"></a>
 
 ## Configuration
 
@@ -72,19 +163,6 @@ port = 23074
 ```
 
 [Settings file example can be found here](./confs/settings.toml)
-
-## Arch Linux
-
-Install the [AUR package](https://aur.archlinux.org/packages/snitch-input-display) with an AUR helper, for example:
-
-```sh
-yay -S snitch-input-display
-```
-
-The package update workflow starts when a version tag is created.
-It waits for the `SnITCH-linux-amd64` release asset before publishing.
-Prerelease tags such as `v1.0.1-rc2` are published with an Arch-compatible package version (`1.0.1rc2`).
-Repository maintainers must configure the `AUR_SSH_PRIVATE_KEY` Actions secret with an authorized SSH key.
 
 ### For Linux and MacOS
 

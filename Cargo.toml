@@ -6,7 +6,7 @@ license = " GPL-3.0-or-later"
 
 [profile.release]
 codegen-units = 1 # Improves code generation at the cost of increased compile time.
-strip = true  # Automatically strip symbols from the binary.
+strip = true      # Automatically strip symbols from the binary.
 lto = true
 
 [dependencies]
@@ -17,4 +17,7 @@ dirs = "^6"
 ggez = "^0.9"
 rusb2snes = "^0.3.2"
 
+log = "0.4"
+fern = "0.7"
+chrono = "0.4"
 toml = "^0.9.8"
