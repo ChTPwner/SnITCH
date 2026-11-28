@@ -10,6 +10,12 @@ __pycache__/
 .Python
 build/
 develop-eggs/
+!/dist/package_macos.sh
+!/dist/flatpak/
+!/dist/aur/
+/dist/aur/src/
+/dist/aur/pkg/
+/dist/aur/*.pkg.tar.*
 downloads/
 eggs/
 .eggs/

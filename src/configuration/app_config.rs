@@ -92,7 +92,7 @@ impl AppConfig {
             Some(p) => p,
             None => return Err("Could not compute Documents directory".into()),
         };
-        let default_dir = documents_dir.join("snes-input-display");
+        let default_dir = documents_dir.join(APP_NAME);
         let default_inputs_file_path = default_dir.join("inputs_addresses.json");
         let default_skins_dir_path = default_dir.join("skins");
 
