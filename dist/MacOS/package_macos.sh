@@ -141,7 +141,7 @@ if [ -z "$ARCH" ]; then
     esac
 fi
 
-DMG_PATH="dist/SnITCH-${ARCH}.dmg"
+DMG_PATH="dist/macOS/build/SnITCH-${ARCH}.dmg"
 echo "Building $DMG_PATH..."
 rm -f "$DMG_PATH"
 

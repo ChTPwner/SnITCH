@@ -43,14 +43,14 @@ jobs:
       run: sudo apt-get update; sudo apt-get install --no-install-recommends libasound2-dev libudev-dev
 
     - name: Run cargo build --release
-      if: ${{ runner.os != 'macOS' }}
       run: cargo build --release
 
     - name: Build macOS release and DMG
       if: ${{ runner.os == 'macOS' }}
+      env:
+        ARCH: ${{ matrix.arch }}
       run: |
-        chmod +x ./dist/package_macos.sh
-        ./dist/package_macos.sh
+        bash ./dist/MacOS/package_macos.sh
 
     - name: Upload binaries to release
       uses: svenstaro/upload-release-action@v2
@@ -65,6 +65,6 @@ jobs:
       uses: svenstaro/upload-release-action@v2
       with:
         repo_token: ${{ secrets.GITHUB_TOKEN }}
-        file: ${{ github.workspace }}/dist/SnITCH-${{ matrix.arch }}.dmg
+        file: ${{ github.workspace }}/dist/macOS/build/SnITCH-${{ matrix.arch }}.dmg
         asset_name: SnITCH-${{ matrix.arch }}.dmg
         tag: ${{ github.ref }}
