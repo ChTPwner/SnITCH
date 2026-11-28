@@ -4,7 +4,7 @@ import sys
 from pathlib import Path
 
 version, release_tag = sys.argv[1:]
-source_dir = Path("/tmp/aur-repo")
+source_dir = Path("/tmp/aur-assets")
 # Keep this order aligned with PKGBUILD's source array so each hash checks its corresponding asset.
 filenames = ("SnITCH-linux-x86_64", "SnITCH.desktop", "SnITCH.png")
 checksums = [

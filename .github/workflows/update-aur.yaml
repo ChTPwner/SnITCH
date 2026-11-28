@@ -49,7 +49,7 @@ jobs:
       - name: Copy package files to AUR repository
         run: |
           set -euo pipefail
-          cp dist/arch/PKGBUILD dist/arch/.SRCINFO /tmp/aur-repo/
+          cp dist/arch/PKGBUILD dist/arch/.SRCINFO dist/arch/SnITCH.desktop dist/arch/SnITCH.png /tmp/aur-repo/
 
       - name: Commit and push AUR update
         env:
@@ -59,7 +59,7 @@ jobs:
           git -C /tmp/aur-repo config user.name "github-actions[bot]"
           git -C /tmp/aur-repo config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git -C /tmp/aur-repo rm -f --ignore-unmatch -- SnITCH SnITCH-linux-amd64 SnITCH-linux-x86_64
-          git -C /tmp/aur-repo add PKGBUILD .SRCINFO SnITCH.desktop SnITCH.png SnITCH.desktop
+          git -C /tmp/aur-repo add PKGBUILD .SRCINFO SnITCH.desktop SnITCH.png
           if git -C /tmp/aur-repo diff --cached --quiet; then
             echo "AUR package is already up to date."
             exit 0
