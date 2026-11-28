@@ -1,7 +1,8 @@
 use rusb2snes::USB2SnesEndpoint;
 use serde::{Deserialize, Serialize};
 use std::error::Error;
-use std::fs::{create_dir_all, read_to_string, write, File};
+use std::fs::{create_dir_all, read_to_string, write, File, OpenOptions};
+use std::io::Write;
 use std::path::{Path, PathBuf};
 
 use crate::controller::controller_impl::ControllerConfig;
@@ -23,16 +24,21 @@ pub struct SkinConfig {
 }
 
 impl AppConfig {
-    pub fn new(path: Option<String>) -> Result<Self, Box<dyn Error>> {
-        // compute config_file_path
+    fn config_dir() -> Result<PathBuf, Box<dyn Error>> {
         let config_dir_path = match dirs::config_local_dir() {
             Some(c) => c,
             None => return Err("Can't figure out configuration directory".into()),
         };
+        Ok(config_dir_path.join(APP_NAME))
+    }
+
+    pub fn new(path: Option<String>) -> Result<Self, Box<dyn Error>> {
+        // compute config_file_path
+        let config_dir_path = AppConfig::config_dir()?;
 
         let config_file_path = match path {
             Some(p) => PathBuf::from(p),
-            None => config_dir_path.join(APP_NAME).join("settings.toml"),
+            None => config_dir_path.join("settings.toml"),
         };
 
         let config_file_path = match config_file_path.to_str() {
@@ -47,7 +53,7 @@ impl AppConfig {
             if let Some(parent) = Path::new(&config_file_path).parent() {
                 create_dir_all(parent)?;
             }
-            Self::create_default(config_file_path)?;
+            Self::create_defaults(config_file_path)?;
         }
 
         // read and load config
@@ -60,9 +66,8 @@ impl AppConfig {
         if let Some(ref path) = self.log_path {
             Ok(path.clone())
         } else {
-            let config_dir_path = dirs::config_local_dir()
-                .ok_or("Can't figure out configuration directory")?;
-            Ok(config_dir_path.join(APP_NAME).join("SnITCH.log"))
+            let config_dir_path = AppConfig::config_dir()?;
+            Ok(config_dir_path.join("SnITCH.log"))
         }
     }
 
@@ -91,19 +96,27 @@ impl AppConfig {
         Ok(())
     }
 
-    fn create_default(path: &str) -> Result<(), Box<dyn Error>> {
+    fn create_defaults(path: &str) -> Result<(), Box<dyn Error>> {
+        Self::create_default_settings(path)?;
+        Self::create_default_inputs_file()?;
+        Ok(())
+    }
+
+    fn create_default_settings(path: &str) -> Result<(), Box<dyn Error>> {
         log::info!("Creating a new settings file: {path}");
+
+        // Compute default paths
+        let config_dir_path = AppConfig::config_dir()?;
+        let default_inputs_file_path = config_dir_path.join("inputs_addresses.json");
+        let default_log_path = config_dir_path.join("SnITCH.log");
+
+        // Compute the default skins directory path
         let documents_dir = match dirs::document_dir() {
             Some(p) => p,
             None => return Err("Could not compute Documents directory".into()),
         };
         let default_dir = documents_dir.join(APP_NAME);
-        let default_inputs_file_path = default_dir.join("inputs_addresses.json");
         let default_skins_dir_path = default_dir.join("skins");
-
-        let default_config_dir = dirs::config_local_dir()
-            .ok_or("Can't figure out configuration directory")?;
-        let default_log_path = default_config_dir.join(APP_NAME).join("SnITCH.log");
 
         let config = AppConfig {
             controller: ControllerConfig {
@@ -123,6 +136,34 @@ impl AppConfig {
         write(path, toml)?;
         Ok(())
     }
+
+    fn create_default_inputs_file() -> Result<(), Box<dyn Error>> {
+        let config_dir_path = AppConfig::config_dir()?;
+        let default_inputs_file_path = config_dir_path.join("inputs_addresses.json");
+
+        Self::create_default_inputs_file_at(&default_inputs_file_path)?;
+        Ok(())
+    }
+
+    fn create_default_inputs_file_at(path: &Path) -> Result<(), Box<dyn Error>> {
+        let default_addresses = serde_json::json!({
+            "layouts": {
+                "Default": {
+                    "address_low": "F90718",
+                    "address_high": "F90719"
+                }
+            }
+        });
+        let json = serde_json::to_vec_pretty(&default_addresses)?;
+
+        let mut file = match OpenOptions::new().write(true).create_new(true).open(path) {
+            Ok(file) => file,
+            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => return Ok(()),
+            Err(error) => return Err(error.into()),
+        };
+        file.write_all(&json)?;
+        Ok(())
+    }
 }
 
 #[cfg(test)]
@@ -131,8 +172,8 @@ mod tests {
 
     #[test]
     fn test_default_log_path() {
-        let default_config_dir = dirs::config_local_dir().unwrap();
-        let expected = default_config_dir.join(APP_NAME).join("SnITCH.log");
+        let config_dir_path = AppConfig::config_dir().unwrap();
+        let expected = config_dir_path.join("SnITCH.log");
 
         let config = AppConfig {
             controller: ControllerConfig {
@@ -151,5 +192,38 @@ mod tests {
         let log_path = config.get_log_path().unwrap();
         assert_eq!(log_path, expected);
     }
-}
 
+    #[test]
+    fn test_default_inputs_file_is_created_only_if_missing() {
+        let path = std::env::temp_dir().join(format!(
+            "snitch-inputs-{}-{}.json",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+
+        AppConfig::create_default_inputs_file_at(&path).unwrap();
+        let contents = read_to_string(&path).unwrap();
+        let parsed: serde_json::Value = serde_json::from_str(&contents).unwrap();
+        assert_eq!(
+            parsed,
+            serde_json::json!({
+                "layouts": {
+                    "Default": {
+                        "address_low": "F90718",
+                        "address_high": "F90719"
+                    }
+                }
+            })
+        );
+
+        let existing_contents = r#"{"custom":"layout"}"#;
+        write(&path, existing_contents).unwrap();
+        AppConfig::create_default_inputs_file_at(&path).unwrap();
+        assert_eq!(read_to_string(&path).unwrap(), existing_contents);
+
+        std::fs::remove_file(path).unwrap();
+    }
+}
