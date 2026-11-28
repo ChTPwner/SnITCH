@@ -42,6 +42,11 @@ impl AppConfig {
 
         // check if path exists or create default settings file
         if !Path::new(&config_file_path).exists() {
+            log::info!("Configuration file not found. Creating a new one: {config_file_path}");
+            // make sure the parent directory exists
+            if let Some(parent) = Path::new(&config_file_path).parent() {
+                create_dir_all(parent)?;
+            }
             Self::create_default(config_file_path)?;
         }
 

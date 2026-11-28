@@ -1,0 +1,14 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "Debug SnITCH",
+            "type": "lldb",
+            "request": "launch",
+            "program": "${workspaceFolder}/target/debug/SnITCH",
+            "args": [],
+            "cwd": "${workspaceFolder}",
+            "preLaunchTask": "cargo build (debug)"
+        }
+    ]
+}
