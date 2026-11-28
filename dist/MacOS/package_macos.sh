@@ -3,11 +3,12 @@ set -e
 
 # Exit immediately if any command fails
 echo "=== Starting macOS packaging process for SnITCH ==="
+BUILD_DIR="dist/MacOS/build"
 
 # 1. Clean previous build artifacts
 echo "Cleaning old build artifacts..."
-rm -rf dist
-mkdir -p dist
+rm -rf "$BUILD_DIR"
+mkdir -p "$BUILD_DIR"
 
 # 2. Build the release binary
 # echo "Compiling the application in release mode..."
@@ -24,7 +25,7 @@ fi
 ICON_SOURCE="images/icon.png"
 if [ -f "$ICON_SOURCE" ]; then
     echo "Creating AppIcon.icns from $ICON_SOURCE..."
-    ICONSET_DIR="dist/SnITCH.iconset"
+    ICONSET_DIR="$BUILD_DIR/SnITCH.iconset"
     mkdir -p "$ICONSET_DIR"
     
     # Generate various icon resolutions
@@ -39,7 +40,7 @@ if [ -f "$ICON_SOURCE" ]; then
     sips -z 512 512   "$ICON_SOURCE" --out "$ICONSET_DIR/icon_512x512.png" > /dev/null 2>&1
     sips -z 1024 1024 "$ICON_SOURCE" --out "$ICONSET_DIR/icon_512x512@2x.png" > /dev/null 2>&1
     
-    iconutil -c icns "$ICONSET_DIR" -o "dist/AppIcon.icns"
+    iconutil -c icns "$ICONSET_DIR" -o "$BUILD_DIR/AppIcon.icns"
     rm -rf "$ICONSET_DIR"
 else
     echo "Warning: Icon source not found at $ICON_SOURCE. Application will use default icon."
@@ -47,7 +48,7 @@ fi
 
 # 4. Construct the .app bundle structure
 echo "Constructing SnITCH.app bundle..."
-APP_DIR="dist/SnITCH.app"
+APP_DIR="$BUILD_DIR/SnITCH.app"
 CONTENTS_DIR="$APP_DIR/Contents"
 MACOS_DIR="$CONTENTS_DIR/MacOS"
 RESOURCES_DIR="$CONTENTS_DIR/Resources"
@@ -60,8 +61,8 @@ cp "$BINARY_PATH" "$MACOS_DIR/SnITCH"
 chmod +x "$MACOS_DIR/SnITCH"
 
 # Copy icon if generated
-if [ -f "dist/AppIcon.icns" ]; then
-    cp "dist/AppIcon.icns" "$RESOURCES_DIR/AppIcon.icns"
+if [ -f "$BUILD_DIR/AppIcon.icns" ]; then
+    cp "$BUILD_DIR/AppIcon.icns" "$RESOURCES_DIR/AppIcon.icns"
 fi
 
 # Generate Info.plist
@@ -108,7 +109,7 @@ fi
 
 # 5. Package as DMG
 echo "Preparing DMG layout..."
-DMG_ROOT="dist/dmg_root"
+DMG_ROOT="$BUILD_DIR/dmg_root"
 mkdir -p "$DMG_ROOT"
 
 # Copy App to DMG root
@@ -119,7 +120,7 @@ ln -s /Applications "$DMG_ROOT/Applications"
 
 # Copy extra user resources for convenience
 if [ -d "confs" ]; then
-    cp -R confs "$DMG_ROOT/confs"
+    cp -R confs "$DMG_ROOT/settings_templates"
 fi
 if [ -f "README.md" ]; then
     cp README.md "$DMG_ROOT/README.md"
@@ -141,11 +142,11 @@ if [ -z "$ARCH" ]; then
     esac
 fi
 
-DMG_PATH="dist/macOS/build/SnITCH-${ARCH}.dmg"
+DMG_PATH="$BUILD_DIR/SnITCH-${ARCH}.dmg"
 echo "Building $DMG_PATH..."
 rm -f "$DMG_PATH"
 
-hdiutil create -volname "SnITCH Installer" -srcfolder "$DMG_ROOT" -ov -format UDZO "$DMG_PATH"
+diskutil image create from --volumeName "SnITCH Installer" --format UDZO "$DMG_ROOT" "$DMG_PATH"
 
 # Clean up temp dmg root and local app copy
 rm -rf "$DMG_ROOT"
