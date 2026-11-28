@@ -40,7 +40,6 @@ impl SkinData {
             )
         })?;
         for entry in entries {
-
             let entry = entry?;
             if entry.path().is_dir() {
                 let file_to_check = entry.path().join(SKIN_FILE_NAME);

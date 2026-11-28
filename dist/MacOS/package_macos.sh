@@ -27,7 +27,7 @@ if [ -f "$ICON_SOURCE" ]; then
     echo "Creating AppIcon.icns from $ICON_SOURCE..."
     ICONSET_DIR="$BUILD_DIR/SnITCH.iconset"
     mkdir -p "$ICONSET_DIR"
-    
+
     # Generate various icon resolutions
     sips -z 16 16     "$ICON_SOURCE" --out "$ICONSET_DIR/icon_16x16.png" > /dev/null 2>&1
     sips -z 32 32     "$ICON_SOURCE" --out "$ICONSET_DIR/icon_16x16@2x.png" > /dev/null 2>&1
@@ -39,7 +39,7 @@ if [ -f "$ICON_SOURCE" ]; then
     sips -z 512 512   "$ICON_SOURCE" --out "$ICONSET_DIR/icon_256x256@2x.png" > /dev/null 2>&1
     sips -z 512 512   "$ICON_SOURCE" --out "$ICONSET_DIR/icon_512x512.png" > /dev/null 2>&1
     sips -z 1024 1024 "$ICON_SOURCE" --out "$ICONSET_DIR/icon_512x512@2x.png" > /dev/null 2>&1
-    
+
     iconutil -c icns "$ICONSET_DIR" -o "$BUILD_DIR/AppIcon.icns"
     rm -rf "$ICONSET_DIR"
 else

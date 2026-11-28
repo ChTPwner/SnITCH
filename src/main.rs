@@ -34,4 +34,3 @@ fn run(app_config: AppConfig) -> Result<GameResult, Box<dyn Error>> {
     let input_viewer = InputViewer::new(&mut ctx, app_config)?;
     event::run(ctx, event_loop, input_viewer)
 }
-

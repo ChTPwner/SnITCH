@@ -76,7 +76,7 @@ impl InputViewer {
                     Ok(l) => {
                         if !l.is_empty() {
                             s.attach(&l[0])?;
-                            let msg = format!("Attached to {}", &l[0]);
+                            let msg = format!("Attached to {}", l[0]);
                             log::info!("{}", msg);
                         } else {
                             self.error_message =
