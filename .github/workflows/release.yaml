@@ -87,6 +87,8 @@ jobs:
   release:
     needs: build
     runs-on: ubuntu-latest
+    outputs:
+      prelease: ${{ steps.create_release.outputs.prerelease }}
     steps:
       - name: Download release artifacts
         uses: actions/download-artifact@v8
