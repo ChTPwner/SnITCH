@@ -116,8 +116,8 @@ jobs:
         outputs:
           prelease: ${{ steps.create_release.outputs.prerelease }}
 
-    aur:
-      needs: release
-      uses: ./.github/actions/update-aur.yaml
-      with:
-        prerelease: ${{ needs.release.outputs.prelease }}
+  aur:
+    needs: release
+    uses: ./.github/actions/update-aur.yaml
+    with:
+      prerelease: ${{ needs.release.outputs.prelease }}
