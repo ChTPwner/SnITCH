@@ -21,6 +21,7 @@ for attempt in $(seq 1 30); do
     echo "Release asset did not become available: $binary_url" >&2
     exit 1
   fi
+  echo $binary_url
   echo "Waiting for release asset ($attempt/30)..."
   sleep 10
 done
