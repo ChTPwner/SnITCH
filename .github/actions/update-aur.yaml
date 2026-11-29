@@ -56,7 +56,11 @@ jobs:
       - name: Clone AUR repository
         run: |
           set -euo pipefail
-          git clone ssh://aur@aur.archlinux.org/snitch-input-display.git /tmp/aur-repo
+          if [ "${{ inputs.prerelease }}" = "true" ]; then
+            git clone ssh://aur@aur.archlinux.org/snitch-input-display-beta.git /tmp/aur-repo
+          else
+            git clone ssh://aur@aur.archlinux.org/snitch-input-display.git /tmp/aur-repo
+          fi
 
       - name: Render PKGBUILD metadata
         env:
