@@ -88,7 +88,7 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     outputs:
-      prelease: ${{ steps.create_release.outputs.prerelease }}
+      prerelease: ${{ contains(github.ref_name, '-') }}
     steps:
       - name: Download release artifacts
         uses: actions/download-artifact@v8
@@ -103,6 +103,13 @@ jobs:
           cd release-assets
           sha256sum * > SHA256SUMS.txt
 
+      - name: Upload release checksums
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-checksums
+          path: release-assets/SHA256SUMS.txt
+          if-no-files-found: error
+
       - name: Create GitHub release
         uses: softprops/action-gh-release@v3
         with:
@@ -113,11 +120,10 @@ jobs:
           generate_release_notes: true
           files: |
             release-assets/*
-        outputs:
-          prelease: ${{ steps.create_release.outputs.prerelease }}
 
   aur:
     needs: release
-    uses: ./.github/actions/update-aur.yaml
+    uses: ./.github/workflows/update-aur.yaml
     with:
-      prerelease: ${{ needs.release.outputs.prelease }}
+      prerelease: ${{ needs.release.outputs.prerelease == 'true' }}
+    secrets: inherit

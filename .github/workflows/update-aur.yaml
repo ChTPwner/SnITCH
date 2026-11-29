@@ -2,15 +2,14 @@ name: Update AUR package
 
 on:
   workflow_call:
+    inputs:
+      prerelease:
+        description: 'Whether the release is a pre-release'
+        required: true
+        type: boolean
 
 permissions:
   contents: read
-
-inputs:
-  prerelease:
-    description: 'Whether the release is a pre-release'
-    required: true
-    type: boolean
 
 jobs:
   publish:
@@ -40,7 +39,7 @@ jobs:
       - name: Download release artifacts
         uses: actions/download-artifact@v8
         with:
-          name: SHA256SUMS.txt
+          name: release-checksums
 
       - name: Extract Linux SHA256 checksum
         id: linux-sha256
@@ -72,9 +71,7 @@ jobs:
         run: |
           set -euo pipefail
           useradd --create-home builder
-          su builder -s /bin/bash -c 'cd "/tmp/aur-repo" \
-            makepkg --printsrcinfo' > .SRCINFO
-
+          su builder -s /bin/bash -c 'cd "/tmp/aur-repo" && makepkg --printsrcinfo' > /tmp/aur-repo/.SRCINFO
 
       - name: Commit and push AUR update
         env:
@@ -84,6 +81,7 @@ jobs:
           cd /tmp/aur-repo
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add PKGBUILD .SRCINFO
           if git diff --cached --quiet; then
             echo "AUR package is already up to date."
             exit 0
