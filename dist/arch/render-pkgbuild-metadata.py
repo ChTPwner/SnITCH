@@ -3,17 +3,23 @@ import re
 import sys
 from pathlib import Path
 
-version, release_tag = sys.argv[1:]
-source_dir = Path("/tmp/aur-assets")
+release_tag = sys.argv[1]
+binary_checksum = sys.argv[2]
+pkgver = re.sub(r"^v([^-]+)-([^-]+)$", r"\1\2", release_tag)
+print(pkgver)
+
+source_dir = Path("/tmp/aur-repo")
 # Keep this order aligned with PKGBUILD's source array so each hash checks its corresponding asset.
-filenames = ("SnITCH-linux-x86_64", "SnITCH.desktop", "SnITCH.png")
+filenames = ("dist/arch/SnITCH.desktop", "images/icon.png")
 checksums = [
-    hashlib.sha256((source_dir / filename).read_bytes()).hexdigest()
+    hashlib.sha256(Path(filename).read_bytes()).hexdigest()
     for filename in filenames
 ]
+# add the checksum of the binary release to the front of the list so it checks the first source in PKGBUILD.
+checksums.insert(0, binary_checksum)
 
 # Start from the checked-in PKGBUILD template and render values for this release.
-pkgbuild = Path("dist/arch/PKGBUILD")
+pkgbuild = Path(f"{source_dir}/PKGBUILD")
 text = pkgbuild.read_text()
 # Keep the package's AUR identity stable while updating its release version and source tag.
 text, pkgname_replacements = re.subn(
@@ -25,7 +31,7 @@ text, pkgname_replacements = re.subn(
 )
 text, pkgver_replacements = re.subn(
     r"^pkgver=.*$",
-    f"pkgver={version}",
+    f"pkgver={pkgver}",
     text,
     count=1,
     flags=re.MULTILINE,

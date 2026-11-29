@@ -1,0 +1,88 @@
+name: Update AUR package
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+inputs:
+  prerelease:
+    description: 'Whether the release is a pre-release'
+    required: true
+    type: boolean
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    container:
+      image: archlinux:latest
+    steps:
+      - name: Install packaging and publishing tools
+        run: pacman -Syu --noconfirm --needed base-devel curl git openssh python
+
+      - name: Start SSH agent
+        uses: webfactory/ssh-agent@v0.9.0
+        with:
+          ssh-private-key: ${{ secrets.AUR_SSH_PRIVATE_KEY }}
+
+      - name: Prepare SSH host keys
+        run: |
+          set -euo pipefail
+          install -d -m 700 ~/.ssh
+          ssh-keyscan aur.archlinux.org >> ~/.ssh/known_hosts
+
+      - name: Checkout release source
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.ref }}
+
+      - name: Download release artifacts
+        uses: actions/download-artifact@v8
+        with:
+          name: SHA256SUMS.txt
+
+      - name: Extract Linux SHA256 checksum
+        id: linux-sha256
+        run: |
+          set -euo pipefail
+          sha=$(awk '$2 == "SnITCH-linux-x86_64" { print $1 }' SHA256SUMS.txt)
+          if [ -z "$sha" ]; then
+            echo "Failed to find checksum for SnITCH-linux-x86_64" >&2
+            exit 1
+          fi
+          echo "sha256=$sha" >> "$GITHUB_OUTPUT"
+
+      - name: Clone AUR repository
+        run: |
+          set -euo pipefail
+          git clone ssh://aur@aur.archlinux.org/snitch-input-display.git /tmp/aur-repo
+
+      - name: Render PKGBUILD metadata
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+          BINARY_CHECKSUM: ${{ steps.linux-sha256.outputs.sha256 }}
+        run: python dist/arch/render-pkgbuild-metadata.py "${{ github.ref_name }}" "${{ steps.linux-sha256.outputs.sha256 }}"
+
+      - name: Generate .SRCINFO
+        run: |
+          set -euo pipefail
+          useradd --create-home builder
+          su builder -s /bin/bash -c 'cd "/tmp/aur-repo" \
+            makepkg --printsrcinfo' > .SRCINFO
+
+
+      - name: Commit and push AUR update
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          cd /tmp/aur-repo
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git diff --cached --quiet; then
+            echo "AUR package is already up to date."
+            exit 0
+          fi
+          git commit -m "Update snitch-input-display to ${RELEASE_TAG}"
+          git push origin master
