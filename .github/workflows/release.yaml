@@ -28,10 +28,6 @@ jobs:
             artifact_name: SnITCH.exe
             asset_name: SnITCH-windows-x86_64.exe
             arch: x86_64
-          - os: macos-15-intel
-            artifact_name: SnITCH
-            asset_name: SnITCH-macos-x86_64
-            arch: x86_64
           - os: macos-latest
             artifact_name: SnITCH
             asset_name: SnITCH-macos-arm64
@@ -40,7 +36,7 @@ jobs:
     steps:
 
     - name: Checkout
-      uses: actions/checkout@v4
+      uses: actions/checkout@v7
 
     - name: Validate release tag
       shell: bash
@@ -82,7 +78,7 @@ jobs:
         fi
 
     - name: Upload release artifact
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@v7
       with:
         name: release-${{ matrix.arch }}-${{ runner.os }}
         path: release-assets/*

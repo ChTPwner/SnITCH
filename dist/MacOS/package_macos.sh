@@ -149,11 +149,7 @@ DMG_PATH="$BUILD_DIR/SnITCH-${ARCH}.dmg"
 echo "Building $DMG_PATH..."
 rm -f "$DMG_PATH"
 
-if [ "$ARCH" = "intel" ]; then
-    hdiutil create -volname "SnITCH Installer" -srcfolder "$DMG_ROOT" -ov -format UDZO "$DMG_PATH"
-else
-    diskutil image create from --volumeName "SnITCH Installer" --format UDZO "$DMG_ROOT" "$DMG_PATH"
-fi
+diskutil image create from --volumeName "SnITCH Installer" --format UDZO "$DMG_ROOT" "$DMG_PATH"
 
 # Clean up temp dmg root and local app copy
 rm -rf "$DMG_ROOT"

@@ -10,13 +10,13 @@ jobs:
   build:
     strategy:
       matrix:
-        os: [windows-latest, ubuntu-latest, macos-15-intel, macos-latest]
+        os: [windows-latest, ubuntu-latest, macos-latest]
         # toolchain: stable
     runs-on: ${{ matrix.os }}
     steps:
 
     - name: Checkout
-      uses: actions/checkout@v4
+      uses: actions/checkout@v7
 
     - name: Get Rust toolchain
       uses: moonrepo/setup-rust@v1

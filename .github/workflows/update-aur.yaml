@@ -18,7 +18,7 @@ jobs:
         run: pacman -Syu --noconfirm --needed base-devel curl git openssh python
 
       - name: Checkout release source
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: ${{ github.ref }}
 
