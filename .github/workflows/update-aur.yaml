@@ -11,25 +11,20 @@ on:
 permissions:
   contents: read
 
+env:
+  REPO_NAME: snitch-input-display
+
 jobs:
   publish:
     runs-on: ubuntu-latest
-    container:
-      image: archlinux:latest
     steps:
-      - name: Install packaging and publishing tools
-        run: pacman -Syu --noconfirm --needed base-devel curl git openssh python
-
-      - name: Start SSH agent
-        uses: webfactory/ssh-agent@v0.10.0
-        with:
-          ssh-private-key: ${{ secrets.AUR_SSH_PRIVATE_KEY }}
-
-      - name: Prepare SSH host keys
+      - name: Determine repo name
+        id: determine-repo-name
         run: |
           set -euo pipefail
-          install -d -m 700 ~/.ssh
-          ssh-keyscan aur.archlinux.org >> ~/.ssh/known_hosts
+          if [ "${{ inputs.prerelease }}" = "true" ]; then
+            echo "REPO_NAME=snitch-input-display-beta" >> "$GITHUB_ENV"
+          fi
 
       - name: Checkout release source
         uses: actions/checkout@v7
@@ -53,13 +48,7 @@ jobs:
           echo "sha256=$sha" >> "$GITHUB_OUTPUT"
 
       - name: Clone AUR repository
-        run: |
-          set -euo pipefail
-          if [ "${{ inputs.prerelease }}" = "true" ]; then
-            git clone ssh://aur@aur.archlinux.org/snitch-input-display-beta.git /tmp/aur-repo
-          else
-            git clone ssh://aur@aur.archlinux.org/snitch-input-display.git /tmp/aur-repo
-          fi
+        run: git clone https://aur.archlinux.org/${{ env.REPO_NAME }}.git /tmp/aur-repo
 
       - name: Render PKGBUILD metadata
         env:
@@ -67,24 +56,16 @@ jobs:
           BINARY_CHECKSUM: ${{ steps.linux-sha256.outputs.sha256 }}
         run: python dist/arch/render-pkgbuild-metadata.py "${{ github.ref_name }}" "${{ steps.linux-sha256.outputs.sha256 }}"
 
-      - name: Generate .SRCINFO
-        run: |
-          set -euo pipefail
-          useradd --create-home builder
-          su builder -s /bin/bash -c 'cd "/tmp/aur-repo" && makepkg --printsrcinfo' > /tmp/aur-repo/.SRCINFO
-
-      - name: Commit and push AUR update
-        env:
-          RELEASE_TAG: ${{ github.ref_name }}
-        run: |
-          set -euo pipefail
-          cd /tmp/aur-repo
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add PKGBUILD .SRCINFO
-          if git diff --cached --quiet; then
-            echo "AUR package is already up to date."
-            exit 0
-          fi
-          git commit -m "Update snitch-input-display to ${RELEASE_TAG}"
-          git push origin master
+      # No .SRCINFO step needed: the action copies only PKGBUILD into its own clone
+      # (build.sh L105), regenerates .SRCINFO via `makepkg --printsrcinfo` (L130-133)
+      # and stages both (L146).
+      - name: Push to AUR
+        uses: KSXGitHub/github-actions-deploy-aur@v4.2.0
+        with:
+          pkgname: ${{ env.REPO_NAME }}
+          pkgbuild: ${{ env.REPO_NAME }}/PKGBUILD
+          commit_username: "${{ github.actor }}"
+          commit_email: "${{ github.actor_id }}+${{ github.actor }}@users.noreply.github.com"
+          ssh_private_key: ${{ secrets.AUR_SSH_PRIVATE_KEY }}
+          commit_message: Update AUR package to ${{ github.ref_name }}
+          ssh_keyscan_types: rsa,ecdsa,ed25519
