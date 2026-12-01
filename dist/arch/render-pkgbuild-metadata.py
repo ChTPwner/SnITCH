@@ -21,6 +21,7 @@ checksums.insert(0, binary_checksum)
 # Start from the checked-in PKGBUILD template and render values for this release.
 pkgbuild = Path(f"{source_dir}/PKGBUILD")
 text = pkgbuild.read_text()
+# Keep the package's AUR identity stable while updating its release version and source tag.
 text, pkgver_replacements = re.subn(
     r"^pkgver=.*$",
     f"pkgver={pkgver}",
@@ -48,8 +49,7 @@ text, replacements = re.subn(
 )
 # Fail rather than write a partially updated PKGBUILD if its expected fields have changed.
 if (
-    pkgname_replacements != 1
-    or pkgver_replacements != 1
+    pkgver_replacements != 1
     or tag_replacements != 1
     or replacements != 1
 ):
