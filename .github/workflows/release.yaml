@@ -46,17 +46,21 @@ jobs:
           exit 1
         fi
 
-    - name: Get Rust toolchain
-      uses: moonrepo/setup-rust@v1
-      with:
-        profile: minimal
-
     - name: Install alsa and udev
       if: ${{ runner.os == 'Linux' }}
       run: sudo apt-get update; sudo apt-get install --no-install-recommends libasound2-dev libudev-dev
 
+    - name: Get Rust toolchain
+      uses: moonrepo/setup-rust@v1
+      with:
+        profile: minimal
+      env:
+        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
     - name: Run cargo build --release
       run: cargo build --release
+      env:
+        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
     - name: Build macOS release and DMG
       if: ${{ runner.os == 'macOS' }}
