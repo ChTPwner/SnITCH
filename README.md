@@ -83,6 +83,19 @@ Update the application together with your other Flatpak packages:
 flatpak update
 ```
 
+#### Arch Linux
+
+Install the [AUR package](https://aur.archlinux.org/packages/snitch-input-display) with an AUR helper, for example:
+
+```sh
+yay -S snitch-input-display
+```
+
+The package update workflow starts when a version tag is created.
+It waits for the `SnITCH-linux-amd64` release asset before publishing.
+Prerelease tags such as `v1.0.1-rc2` are published with an Arch-compatible package version (`1.0.1rc2`).
+Repository maintainers must configure the `AUR_SSH_PRIVATE_KEY` Actions secret with an authorized SSH key.
+
 #### Direct binary
 
 1. Download `SnITCH-linux-x86_64`.
@@ -150,6 +163,18 @@ port = 23074
 ```
 
 [Settings file example can be found here](./confs/settings.toml)
+
+### For Linux and MacOS
+
+Dont forget to set the correct permission on the file to allow it to execute
+
+```sh
+$ cd /path/to/snes_input_viewer/folder
+# Linux
+$ chmod +x snes_input_display_linux_amd64
+# MacOS
+$ chmod +x snes_input_display_mac_amd64
+```
 
 ## Keyboard shortcurts (aka. Your introduction to vim motions... :D)
 

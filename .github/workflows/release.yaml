@@ -1,3 +1,5 @@
+name: Release
+
 on:
   push:
     tags:
@@ -5,6 +7,13 @@ on:
 
 env:
   CARGO_TERM_COLOR: always
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   build:
@@ -19,10 +28,6 @@ jobs:
             artifact_name: SnITCH.exe
             asset_name: SnITCH-windows-x86_64.exe
             arch: x86_64
-          - os: macos-15-intel
-            artifact_name: SnITCH
-            asset_name: SnITCH-macos-x86_64
-            arch: x86_64
           - os: macos-latest
             artifact_name: SnITCH
             asset_name: SnITCH-macos-arm64
@@ -31,40 +36,98 @@ jobs:
     steps:
 
     - name: Checkout
-      uses: actions/checkout@v4
+      uses: actions/checkout@v7
 
-    - name: Get Rust toolchain
-      uses: moonrepo/setup-rust@v1
-      with:
-        profile: minimal
+    - name: Validate release tag
+      shell: bash
+      run: |
+        if [[ ! "${GITHUB_REF_NAME}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z][A-Za-z0-9]*)?$ ]]; then
+          echo "Unsupported release tag: ${GITHUB_REF_NAME}"
+          exit 1
+        fi
 
     - name: Install alsa and udev
       if: ${{ runner.os == 'Linux' }}
       run: sudo apt-get update; sudo apt-get install --no-install-recommends libasound2-dev libudev-dev
 
+    - name: Get Rust toolchain
+      uses: moonrepo/setup-rust@v1
+      with:
+        profile: minimal
+      env:
+        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
     - name: Run cargo build --release
       run: cargo build --release
+      env:
+        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
     - name: Build macOS release and DMG
       if: ${{ runner.os == 'macOS' }}
       env:
         ARCH: ${{ matrix.arch }}
+        RELEASE_TAG: ${{ github.ref_name }}
       run: |
         bash ./dist/MacOS/package_macos.sh
 
-    - name: Upload binaries to release
-      uses: svenstaro/upload-release-action@v2
-      with:
-        repo_token: ${{ secrets.GITHUB_TOKEN }}
-        file: ${{ github.workspace }}/target/release/${{ matrix.artifact_name }}
-        asset_name: ${{ matrix.asset_name }}
-        tag: ${{ github.ref }}
+    - name: Prepare release assets
+      shell: bash
+      run: |
+        set -euo pipefail
+        mkdir -p release-assets
+        if [[ "${{ runner.os }}" == "macOS" ]]; then
+          cp "dist/MacOS/build/SnITCH-${{ matrix.arch }}.dmg" "release-assets/SnITCH-${{ matrix.arch }}.dmg"
+        else
+          cp "target/release/${{ matrix.artifact_name }}" "release-assets/${{ matrix.asset_name }}"
+        fi
 
-    - name: Upload macOS DMG to release
-      if: ${{ runner.os == 'macOS' }}
-      uses: svenstaro/upload-release-action@v2
+    - name: Upload release artifact
+      uses: actions/upload-artifact@v7
       with:
-        repo_token: ${{ secrets.GITHUB_TOKEN }}
-        file: ${{ github.workspace }}/dist/macOS/build/SnITCH-${{ matrix.arch }}.dmg
-        asset_name: SnITCH-${{ matrix.arch }}.dmg
-        tag: ${{ github.ref }}
+        name: release-${{ matrix.arch }}-${{ runner.os }}
+        path: release-assets/*
+        if-no-files-found: error
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    outputs:
+      prerelease: ${{ contains(github.ref_name, '-') }}
+    steps:
+      - name: Download release artifacts
+        uses: actions/download-artifact@v8
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: Generate asset checksums
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd release-assets
+          sha256sum * > SHA256SUMS.txt
+
+      - name: Upload release checksums
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-checksums
+          path: release-assets/SHA256SUMS.txt
+          if-no-files-found: error
+
+      - name: Create GitHub release
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: SnITCH ${{ github.ref_name }}
+          draft: false
+          prerelease: ${{ contains(github.ref_name, '-') }}
+          generate_release_notes: true
+          files: |
+            release-assets/*
+
+  aur:
+    needs: release
+    uses: ./.github/workflows/update-aur.yaml
+    with:
+      prerelease: ${{ needs.release.outputs.prerelease == 'true' }}
+    secrets: inherit

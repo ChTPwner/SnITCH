@@ -4,10 +4,8 @@
 
 !/dist/flatpak/
 
-!/dist/aur/
-/dist/aur/src/
-/dist/aur/pkg/
-/dist/aur/*.pkg.tar.*
+dist/arch/.SRCINFO
+
 
 
 
@@ -28,4 +26,5 @@
 cargo.lock
 Cargo.lock
 
+dist/aur/SnITCH-linux-amd64
 .DS_Store

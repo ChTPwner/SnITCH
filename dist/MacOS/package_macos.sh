@@ -52,6 +52,7 @@ APP_DIR="$BUILD_DIR/SnITCH.app"
 CONTENTS_DIR="$APP_DIR/Contents"
 MACOS_DIR="$CONTENTS_DIR/MacOS"
 RESOURCES_DIR="$CONTENTS_DIR/Resources"
+APP_VERSION=$(cargo metadata --no-deps --format-version 1 | python3 -c 'import json, sys; print(json.load(sys.stdin)["packages"][0]["version"])')
 
 mkdir -p "$MACOS_DIR"
 mkdir -p "$RESOURCES_DIR"
@@ -86,11 +87,11 @@ cat << 'EOF' > "$CONTENTS_DIR/Info.plist"
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
-    <string>0.3.4</string>
+    <string>__APP_VERSION__</string>
     <key>CFBundleSignature</key>
     <string>????</string>
     <key>CFBundleVersion</key>
-    <string>0.3.4</string>
+    <string>__APP_VERSION__</string>
     <key>CFBundleIconFile</key>
     <string>AppIcon.icns</string>
     <key>LSMinimumSystemVersion</key>
@@ -100,6 +101,8 @@ cat << 'EOF' > "$CONTENTS_DIR/Info.plist"
 </dict>
 </plist>
 EOF
+sed -i.bak "s/__APP_VERSION__/$APP_VERSION/g" "$CONTENTS_DIR/Info.plist"
+rm "$CONTENTS_DIR/Info.plist.bak"
 
 # Ad-hoc sign the app bundle to prevent macOS gatekeeper warnings for unsigned binaries
 if command -v codesign >/dev/null 2>&1; then

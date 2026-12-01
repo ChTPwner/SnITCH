@@ -1,8 +1,8 @@
 name: Build & Host Flatpak Repository
 
 on:
-  push:
-    tags: ["v*.*.*"]
+  # push:
+  #   tags: ["v*.*.*"]
   workflow_dispatch:
 
 permissions:
@@ -23,7 +23,7 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Build Flatpak & Commit to OSTree Repo
         run: |
