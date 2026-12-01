@@ -24,14 +24,14 @@ jobs:
             artifact_name: SnITCH
             asset_name: SnITCH-linux-x86_64
             arch: x86_64
-          # - os: windows-latest
-          #   artifact_name: SnITCH.exe
-          #   asset_name: SnITCH-windows-x86_64.exe
-          #   arch: x86_64
-          # - os: macos-latest
-          #   artifact_name: SnITCH
-          #   asset_name: SnITCH-macos-arm64
-          #   arch: arm64
+          - os: windows-latest
+            artifact_name: SnITCH.exe
+            asset_name: SnITCH-windows-x86_64.exe
+            arch: x86_64
+          - os: macos-latest
+            artifact_name: SnITCH
+            asset_name: SnITCH-macos-arm64
+            arch: arm64
     runs-on: ${{ matrix.os }}
     steps:
 
