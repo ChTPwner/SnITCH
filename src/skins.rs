@@ -43,8 +43,10 @@ fn parse_attributes(t: BytesStart) -> AttributeResult {
     for attr in t.attributes().with_checks(false) {
         let attr = attr.map_err(Box::<dyn Error>::from)?;
         let key_bytes = attr.key.local_name().into_inner();
-        let key = std::str::from_utf8(key_bytes)?.to_string();
-        let value = attr.unescape_value()?.into_owned();
+        let key = key_bytes.to_string();
+        let value = attr
+            .normalized_value(quick_xml::XmlVersion::default())?
+            .into_owned();
         attributes_map.insert(key, value);
     }
     Ok(attributes_map)

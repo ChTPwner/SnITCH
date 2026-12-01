@@ -58,7 +58,7 @@ impl SkinData {
         loop {
             match reader.read_event() {
                 Ok(Event::Start(t)) => {
-                    if t.name().as_ref() == b"skin" {
+                    if t.name().as_ref() == "skin" {
                         let attributes = parse_attributes(t)?;
                         if attributes["type"] == "snes" {
                             return Ok(attributes["name"].to_owned().to_lowercase());
@@ -177,11 +177,11 @@ impl Skin {
         loop {
             match reader.read_event() {
                 Ok(Event::Empty(t)) => match t.name().as_ref() {
-                    b"background" => {
+                    "background" => {
                         let bg = Background::new(t, skin_dir_name, ctx)?;
                         backgrounds.push(bg);
                     }
-                    b"button" => {
+                    "button" => {
                         let bt = Button::new(t, skin_dir_name, ctx)?;
                         buttons.insert(bt.name, bt);
                     }

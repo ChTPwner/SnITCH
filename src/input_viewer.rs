@@ -6,7 +6,7 @@ use crate::skins::skin::SkinData;
 use ggez::{
     conf, event,
     graphics::{self, Color, DrawParam, Text, TextFragment},
-    input::keyboard::KeyCode,
+    input::keyboard::Key,
     Context, GameResult,
 };
 use rusb2snes::{SyncClient, USB2SnesEndpoint};
@@ -107,15 +107,24 @@ impl InputViewer {
 impl event::EventHandler for InputViewer {
     fn update(&mut self, ctx: &mut Context) -> GameResult {
         // get next layout
-        if ctx.keyboard.is_key_just_released(KeyCode::J) {
+        if ctx
+            .keyboard
+            .is_logical_key_just_released(&Key::Character("j".into()))
+        {
             self.controller.get_next_layout();
             self.window_title = format!("{} - {}", APP_NAME, self.controller.layout_name);
         // get previous layout
-        } else if ctx.keyboard.is_key_just_released(KeyCode::K) {
+        } else if ctx
+            .keyboard
+            .is_logical_key_just_released(&Key::Character("k".into()))
+        {
             self.controller.get_prev_layout();
             self.update_title();
         // get next background
-        } else if ctx.keyboard.is_key_just_released(KeyCode::B) {
+        } else if ctx
+            .keyboard
+            .is_logical_key_just_released(&Key::Character("b".into()))
+        {
             match self.skin.current_skin.get_next_background() {
                 Ok(s) => {
                     self.config.skin.skin_background = Some(s);
@@ -131,7 +140,10 @@ impl event::EventHandler for InputViewer {
                     self.error_message = Some(format!("Error changing background: {}", e));
                 }
             }
-        } else if ctx.keyboard.is_key_just_released(KeyCode::H) {
+        } else if ctx
+            .keyboard
+            .is_logical_key_just_released(&Key::Character("h".into()))
+        {
             // get previous skin
             match self.skin.get_previous_skin(&mut self.config.skin, ctx) {
                 Ok(_) => match InputViewer::set_size(ctx, &self.skin) {
@@ -142,7 +154,10 @@ impl event::EventHandler for InputViewer {
                     self.error_message = Some(format!("Error changing skin: {}", e));
                 }
             };
-        } else if ctx.keyboard.is_key_just_released(KeyCode::L) {
+        } else if ctx
+            .keyboard
+            .is_logical_key_just_released(&Key::Character("l".into()))
+        {
             // get next skin
             match self.skin.get_next_skin(&mut self.config.skin, ctx) {
                 Ok(_) => match InputViewer::set_size(ctx, &self.skin) {
