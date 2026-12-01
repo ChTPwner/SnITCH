@@ -21,14 +21,6 @@ checksums.insert(0, binary_checksum)
 # Start from the checked-in PKGBUILD template and render values for this release.
 pkgbuild = Path(f"{source_dir}/PKGBUILD")
 text = pkgbuild.read_text()
-# Keep the package's AUR identity stable while updating its release version and source tag.
-text, pkgname_replacements = re.subn(
-    r"^pkgname=.*$",
-    "pkgname=snitch-input-display",
-    text,
-    count=1,
-    flags=re.MULTILINE,
-)
 text, pkgver_replacements = re.subn(
     r"^pkgver=.*$",
     f"pkgver={pkgver}",
