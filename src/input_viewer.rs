@@ -7,6 +7,7 @@ use ggez::{
     conf, event,
     graphics::{self, Color, DrawParam, Text, TextFragment},
     input::keyboard::Key,
+    winit::raw_window_handle::{HasDisplayHandle, RawDisplayHandle},
     Context, GameResult,
 };
 use rusb2snes::{SyncClient, USB2SnesEndpoint};
@@ -25,6 +26,7 @@ pub struct InputViewer {
     prev_error_message: Option<String>,
     window_title: String,
     endpoint: USB2SnesEndpoint,
+    wayland: bool,
 }
 
 impl InputViewer {
@@ -32,6 +34,10 @@ impl InputViewer {
         let controller = ControllerData::new(&config.controller)?;
         let config_copy = config.clone();
         let skin = SkinData::new(&config.skin, ctx)?;
+        let wayland = matches!(
+            ctx.gfx.window().display_handle()?.as_raw(),
+            RawDisplayHandle::Wayland(_)
+        );
 
         // Set the window size
 
@@ -57,6 +63,7 @@ impl InputViewer {
             prev_error_message: None,
             window_title,
             endpoint,
+            wayland,
         })
     }
 
@@ -146,10 +153,11 @@ impl event::EventHandler for InputViewer {
         {
             // get previous skin
             match self.skin.get_previous_skin(&mut self.config.skin, ctx) {
-                Ok(_) => match InputViewer::set_size(ctx, &self.skin) {
+                Ok(_) if !self.wayland => match InputViewer::set_size(ctx, &self.skin) {
                     Ok(_) => {}
                     Err(e) => self.error_message = Some(format!("Error resizing window: {}", e)),
                 },
+                Ok(_) => {}
                 Err(e) => {
                     self.error_message = Some(format!("Error changing skin: {}", e));
                 }
@@ -160,10 +168,11 @@ impl event::EventHandler for InputViewer {
         {
             // get next skin
             match self.skin.get_next_skin(&mut self.config.skin, ctx) {
-                Ok(_) => match InputViewer::set_size(ctx, &self.skin) {
+                Ok(_) if !self.wayland => match InputViewer::set_size(ctx, &self.skin) {
                     Ok(_) => {}
                     Err(e) => self.error_message = Some(format!("Error resizing window: {}", e)),
                 },
+                Ok(_) => {}
                 Err(e) => {
                     self.error_message = Some(format!("Error changing skin: {}", e));
                 }
@@ -200,16 +209,35 @@ impl event::EventHandler for InputViewer {
 
     fn draw(&mut self, ctx: &mut Context) -> GameResult {
         let mut canvas = graphics::Canvas::from_frame(ctx, Color::BLACK);
+        let (scale, offset_x, offset_y) = if self.wayland {
+            let (width, height) = ctx.gfx.drawable_size();
+            fit_transform(
+                width,
+                height,
+                self.skin.current_skin.background.width,
+                self.skin.current_skin.background.height,
+            )
+        } else {
+            (1.0, 0.0, 0.0)
+        };
 
         // draw background
-        canvas.draw(&self.skin.current_skin.background.image, DrawParam::new());
+        canvas.draw(
+            &self.skin.current_skin.background.image,
+            DrawParam::new()
+                .dest([offset_x, offset_y])
+                .scale([scale, scale]),
+        );
 
         // Draw inputs
         self.events.iter().for_each(|event| {
-            let button_image = &self.skin.current_skin.buttons[event].image;
+            let button = &self.skin.current_skin.buttons[event];
+            let point = button.rect.point();
             canvas.draw(
-                button_image,
-                DrawParam::default().dest(self.skin.current_skin.buttons[event].rect.point()),
+                &button.image,
+                DrawParam::default()
+                    .dest([offset_x + point.x * scale, offset_y + point.y * scale])
+                    .scale([scale, scale]),
             );
         });
 
@@ -224,5 +252,32 @@ impl event::EventHandler for InputViewer {
         }
 
         canvas.finish(ctx)
+    }
+}
+
+fn fit_transform(
+    viewport_width: f32,
+    viewport_height: f32,
+    skin_width: f32,
+    skin_height: f32,
+) -> (f32, f32, f32) {
+    let scale = (viewport_width / skin_width).min(viewport_height / skin_height);
+    let offset_x = (viewport_width - skin_width * scale) / 2.0;
+    let offset_y = (viewport_height - skin_height * scale) / 2.0;
+    (scale, offset_x, offset_y)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::fit_transform;
+
+    #[test]
+    fn fit_transform_preserves_aspect_ratio_and_centers_skin() {
+        let (scale, offset_x, offset_y) = fit_transform(320.0, 120.0, 1202.0, 572.0);
+
+        assert!((scale - (120.0 / 572.0)).abs() < f32::EPSILON);
+        assert!(offset_x > 0.0);
+        assert_eq!(offset_y, 0.0);
+        assert!((1202.0 * scale + 2.0 * offset_x - 320.0).abs() < 0.001);
     }
 }
