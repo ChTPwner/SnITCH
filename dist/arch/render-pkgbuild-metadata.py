@@ -8,7 +8,7 @@ binary_checksum = sys.argv[2]
 pkgver = re.sub(r"^v([^-]+)-([^-]+)$", r"\1\2", release_tag)
 print(pkgver)
 
-source_dir = Path("/tmp/aur-repo")
+source_dir = Path("aur-repo")
 # Keep this order aligned with PKGBUILD's source array so each hash checks its corresponding asset.
 filenames = ("dist/arch/SnITCH.desktop", "images/icon.png")
 checksums = [
