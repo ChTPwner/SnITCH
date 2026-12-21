@@ -17,7 +17,11 @@ dirs = "^7"
 ggez = "^0.10"
 rusb2snes = "^0.3.2"
 gpui = { version = "=0.3.0", default-features = false, optional = true }
-gpui_platform = { version = "=0.3.0", default-features = false, features = ["font-kit"], optional = true }
+gpui_platform = { version = "=0.3.0", default-features = false, features = [
+  "font-kit",
+  "wayland",
+  "x11",
+], optional = true }
 
 log = "0.4"
 fern = "0.7"
@@ -30,4 +34,9 @@ gpui-prototype = ["dep:gpui", "dep:gpui_platform"]
 [[example]]
 name = "macos_gpui_prototype"
 path = "examples/macos_gpui_prototype.rs"
+required-features = ["gpui-prototype"]
+
+[[example]]
+name = "linux_gpui_prototype"
+path = "examples/linux_gpui_prototype.rs"
 required-features = ["gpui-prototype"]

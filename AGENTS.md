@@ -84,6 +84,9 @@ gitleaks, Cargo checks, Clippy, and trailing whitespace. Where available, run:
 prek run --all-files
 ```
 
+After the agent finishes a commit session, run `prek run --all-files` and
+report its result before considering the commit session complete.
+
 ## Testing and review
 
 - Add focused Rust tests for behavior that is introduced or fixed, especially

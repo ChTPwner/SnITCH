@@ -2,9 +2,13 @@
 
 ## Goal and scope
 
-Replace ggez's rendering and event loop with GPUI while preserving SnITCH's existing behavior: SNES input polling, RetroSpy-compatible skins, configuration and log locations, keyboard shortcuts, window sizing, and supported release channels. This is a framework migration, not a feature redesign.
+Replace ggez's rendering and event loop with GPUI while preserving SnITCH's
+existing behavior: SNES input polling, RetroSpy-compatible skins, configuration
+and log locations, keyboard shortcuts, window sizing, and supported release
+channels. This is a framework migration, not a feature redesign.
 
-Track implementation progress here. Link the pull request or commit that completes each substantial item from the corresponding checklist entry.
+Track implementation progress here. Link the pull request or commit that
+completes each substantial item from the corresponding checklist entry.
 
 ## Checklist
 
@@ -13,9 +17,11 @@ Track implementation progress here. Link the pull request or commit that complet
 - [x] Select and record the GPUI crate versions and licensing.
 - [x] Build a minimal window prototype using `gpui` and `gpui_platform::application`.
 - [ ] Verify the prototype builds in CI for macOS, Windows, and Linux.
-- [ ] Verify Linux launch on both X11 and Wayland, including the Flatpak environment.
-- [ ] Confirm GPUI's current native build dependencies, runtime libraries, and minimum macOS deployment target.
-- [ ] Confirm the existing release packaging can ship the GPUI binary without breaking artifact names or desktop integration.
+- [ ] Verify Linux launch on both X11 and Wayland.
+- [x] Confirm GPUI's current Linux native build dependencies and runtime libraries.
+- [ ] Confirm GPUI's minimum macOS deployment target.
+- [ ] Confirm the existing release packaging can ship the GPUI binary without
+  breaking artifact names or desktop integration.
 
 **macOS feasibility notes (2026-12-21):** Pin the prototype to `gpui` and
 `gpui_platform` 0.3.0, both Apache-2.0. The sample is behind the
@@ -45,55 +51,89 @@ macOS 12.0 as the Metal shader build target, but explicitly does not identify
 that as the minimum runtime version. The existing bundle minimum (10.12) is
 therefore unverified and has not been changed.
 
-**Gate:** do not begin replacing the app's rendering/event loop until the prototype builds on supported CI runners and the Linux backends and packaging requirements are understood.
+**Linux feasibility notes (2026-12-21):** The prototype is pinned behind the
+`gpui-prototype` feature and builds with the same GPUI 0.3.0 crates on Linux.
+Enable `gpui_platform`'s `wayland` and `x11` features explicitly; each backend
+is compiled and the prototype remains alive through both the active Wayland
+session and an X11 fallback in local validation. The Linux CI build also
+installs `libxkbcommon-dev`, `libwayland-dev`, `libvulkan-dev`, `libxcb1-dev`,
+`libxkbcommon-x11-dev`, and `libfontconfig1-dev` in addition to the existing
+ALSA and udev development packages. The dedicated
+`.github/workflows/gpui-prototype.yaml` workflow builds the Linux prototype on
+Linux and Windows and the macOS prototype on macOS; the CI checklist item
+remains open until all three runners pass.
+
+**Gate:** do not begin replacing the app's rendering/event loop until the
+prototype builds on supported CI runners and the Linux backends and packaging
+requirements are understood.
 
 ### 2. Decouple skin data from ggez
 
-- [ ] Separate parsed skin metadata from renderer-owned image handles in `src/skins/`.
-- [ ] Keep the skin model independent of GPUI and ggez: background and button asset paths, dimensions, and button coordinates.
-- [ ] Preserve the existing RetroSpy XML format, skin validation, button mapping, and skin/background cycling.
-- [ ] Add or retain focused tests for valid/invalid skins, button ordering, and missing required assets.
+- [ ] Separate parsed skin metadata from renderer-owned image handles in
+  `src/skins/`.
+- [ ] Keep the skin model independent of GPUI and ggez: background and button
+  asset paths, dimensions, and button coordinates.
+- [ ] Preserve the existing RetroSpy XML format, skin validation, button
+  mapping, and skin/background cycling.
+- [ ] Add or retain focused tests for valid/invalid skins, button ordering,
+  and missing required assets.
 - [ ] Add a GPUI asset-loading layer with clear errors for unavailable or invalid images.
 
 ### 3. Add GPUI rendering and interactions
 
 - [ ] Create the GPUI application/window and root view.
-- [ ] Render the selected background and all 12 button overlays at their existing XML-defined coordinates and image-native sizes.
-- [ ] Preserve window dimensions, resizing behavior, title/layout updates, and visible error messages.
-- [ ] Bind `j`/`k` for layouts, `h`/`l` for skins, and `b` for backgrounds; verify wraparound and state updates.
+- [ ] Render the selected background and all 12 button overlays at their
+  existing XML-defined coordinates and image-native sizes.
+- [ ] Preserve window dimensions, resizing behavior, title/layout updates,
+  and visible error messages.
+- [ ] Bind `j`/`k` for layouts, `h`/`l` for skins, and `b` for backgrounds;
+  verify wraparound and state updates.
 
 ### 4. Keep USB polling off the UI thread
 
-- [ ] Check `rusb2snes::SyncClient` thread-safety and choose a worker/channel design that respects its constraints.
-- [ ] Keep connection, attach, polling, and reconnect operations out of GPUI event handlers and rendering.
-- [ ] Keep the USB client owned by the polling worker; send it layout changes and publish button/connection/error state back to the UI.
+- [ ] Check `rusb2snes::SyncClient` thread-safety and choose a worker/channel
+  design that respects its constraints.
+- [ ] Keep connection, attach, polling, and reconnect operations out of GPUI
+  event handlers and rendering.
+- [ ] Keep the USB client owned by the polling worker; send it layout changes
+  and publish button/connection/error state back to the UI.
 - [ ] Preserve current connect, attach, disconnect, reconnect, and error-display behavior.
 - [ ] Verify the UI remains responsive while the endpoint is unavailable or slow.
 
 ### 5. Switch application startup and remove ggez
 
-- [ ] Replace ggez startup and event-loop wiring in `src/main.rs` with GPUI application startup.
-- [ ] Preserve config loading, the optional config-path argument, logging initialization, and top-level error reporting.
+- [ ] Replace ggez startup and event-loop wiring in `src/main.rs` with GPUI
+  application startup.
+- [ ] Preserve config loading, the optional config-path argument, logging
+  initialization, and top-level error reporting.
 - [ ] Remove ggez-specific APIs from rendering, skin loading, and application state.
 - [ ] Remove ggez from `Cargo.toml` after no code paths depend on it.
 
 ### 6. Update CI, distribution, and documentation
 
-- [ ] Add GPUI's required Linux build dependencies and platform features to `.github/workflows/build.yaml`.
-- [ ] Verify `.github/workflows/release.yaml` builds and packages all currently published target artifacts.
-- [ ] Verify Flatpak runtime libraries, permissions, and launch behavior; update vendored Cargo sources if they are used by the build.
+- [x] Add GPUI's required Linux build dependencies and platform features to
+  `.github/workflows/gpui-prototype.yaml`.
+- [ ] Verify `.github/workflows/release.yaml` builds and packages all currently
+  published target artifacts.
+- [ ] Verify Flatpak runtime libraries, permissions, and launch behavior;
+  update vendored Cargo sources if they are used by the build.
+  **Deferred until Flatpak is ready.**
 - [ ] Verify the macOS app bundle, icon, signing, and deployment target.
 - [ ] Update README and appstream metadata to describe GPUI instead of ggez.
-- [ ] Preserve config/log paths, release asset names, and desktop integration unless a documented platform limitation requires a change.
+- [ ] Preserve config/log paths, release asset names, and desktop integration
+  unless a documented platform limitation requires a change.
 
 ### 7. Verify parity and finish
 
 - [ ] Run formatting, unit tests, release builds, and platform packaging checks.
 - [ ] Compare representative skins against the current app at native dimensions.
-- [ ] Manually verify all button overlays, skin/background/layout shortcuts, resizing, connection errors, and disconnect/reconnect behavior.
+- [ ] Manually verify all button overlays, skin/background/layout shortcuts,
+  resizing, connection errors, and disconnect/reconnect behavior.
 - [ ] Search the repository for stale ggez references and remove only migration-related leftovers.
 - [ ] Link final verification results and the merge/release PR here.
 
 ## Completion criteria
 
-The migration is complete when ggez is no longer a dependency, the supported CI/release targets build, and the behavior and packaging checks above pass with no known regressions to existing configuration or skin compatibility.
+The migration is complete when ggez is no longer a dependency, the supported
+CI/release targets build, and the behavior and packaging checks above pass with
+no known regressions to existing configuration or skin compatibility.
