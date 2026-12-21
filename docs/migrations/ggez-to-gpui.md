@@ -11,7 +11,7 @@ Track implementation progress here. Link the pull request or commit that complet
 ### 1. Validate GPUI and platform support
 
 - [x] Select and record the GPUI crate versions and licensing.
-- [ ] Build a minimal window prototype using `gpui` and `gpui_platform::application`.
+- [x] Build a minimal window prototype using `gpui` and `gpui_platform::application`.
 - [ ] Verify the prototype builds in CI for macOS, Windows, and Linux.
 - [ ] Verify Linux launch on both X11 and Wayland, including the Flatpak environment.
 - [ ] Confirm GPUI's current native build dependencies, runtime libraries, and minimum macOS deployment target.
@@ -21,33 +21,29 @@ Track implementation progress here. Link the pull request or commit that complet
 `gpui_platform` 0.3.0, both Apache-2.0. The sample is behind the
 `gpui-prototype` feature so the current application and non-macOS CI builds
 remain unchanged. GPUI's macOS setup requires full Xcode with the Metal
-compiler and `metallib`; the current development machine has only Command Line
-Tools, so the default prototype build stops at the missing `metal` compiler.
-Install full Xcode, open it once to finish setup, then select it and accept the
-license:
+compiler and `metallib`. The prototype has now been confirmed working on
+macOS with Metal installed. For a fresh setup, install full Xcode, open it once
+to finish setup, then select it and accept the license:
 
 ```sh
 sudo xcode-select --switch /Applications/Xcode.app/Contents/Developer
 sudo xcodebuild -license accept
 ```
 
-Verify the installation with `xcodebuild -version`,
-`xcrun --sdk macosx metal --version`, and
-`xcrun --sdk macosx --find metallib`. The active shell may also override
+Verify Xcode with `xcodebuild -version`, `xcrun --sdk macosx metal --version`,
+and `xcrun --sdk macosx --find metallib`. The active shell may also override
 `stable` with Rust 1.97.1, which fails in `gpui-macros` on the unstable
-`trim_prefix` API. Use the installed Rust 1.100.1 stable toolchain explicitly:
+`trim_prefix` API; use the installed Rust 1.100.1 stable toolchain explicitly:
 
 ```sh
 rustup run stable cargo run --example macos_gpui_prototype --features gpui-prototype
 ```
 
-The sample type-checks locally with GPUI's `runtime_shaders` feature, but that
-does not validate the default shader-build path or a visible launch. The macOS
-CI job checks for the full toolchain and builds the default sample; its result
-has not yet been verified. GPUI documents macOS 12.0 as the Metal shader build
-target, but explicitly does not identify that as the minimum runtime version.
-The existing bundle minimum (10.12) is therefore unverified and has not been
-changed.
+The prototype confirmation covers the default Metal shader-build path and a
+visible macOS launch; CI build verification remains pending. GPUI documents
+macOS 12.0 as the Metal shader build target, but explicitly does not identify
+that as the minimum runtime version. The existing bundle minimum (10.12) is
+therefore unverified and has not been changed.
 
 **Gate:** do not begin replacing the app's rendering/event loop until the prototype builds on supported CI runners and the Linux backends and packaging requirements are understood.
 
