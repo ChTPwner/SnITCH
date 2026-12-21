@@ -39,7 +39,8 @@ jobs:
           sudo apt-get update
           sudo apt-get install --no-install-recommends \
             libasound2-dev libudev-dev libxkbcommon-dev libwayland-dev \
-            libvulkan-dev libxcb1-dev libxkbcommon-x11-dev libfontconfig1-dev
+            libvulkan-dev libxcb1-dev libxkbcommon-x11-dev libfontconfig1-dev \
+            xvfb weston
 
       - name: Verify macOS GPUI build tools
         if: ${{ runner.os == 'macOS' }}
@@ -50,3 +51,45 @@ jobs:
 
       - name: Build GPUI prototype
         run: cargo build --example ${{ matrix.example }} --features gpui-prototype
+
+      - name: Launch Linux GPUI prototype on X11
+        if: ${{ runner.os == 'Linux' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          Xvfb :99 -screen 0 1024x768x24 &
+          xvfb_pid=$!
+          trap 'kill "$xvfb_pid" 2>/dev/null || true' EXIT
+          sleep 1
+
+          set +e
+          DISPLAY=:99 timeout --signal=TERM 10s \
+            target/debug/examples/linux_gpui_prototype
+          status=$?
+          set -e
+          if [[ "$status" -ne 124 && "$status" -ne 143 ]]; then
+            exit "$status"
+          fi
+
+      - name: Launch Linux GPUI prototype on Wayland
+        if: ${{ runner.os == 'Linux' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          runtime_dir="$(mktemp -d)"
+          chmod 700 "$runtime_dir"
+          XDG_RUNTIME_DIR="$runtime_dir" \
+            weston --backend=headless-backend.so --socket=snitch-wayland --idle-time=0 &
+          weston_pid=$!
+          trap 'kill "$weston_pid" 2>/dev/null || true; rm -f "$runtime_dir/snitch-wayland" "$runtime_dir/snitch-wayland.lock"; rmdir "$runtime_dir" 2>/dev/null || true' EXIT
+          sleep 2
+
+          set +e
+          WAYLAND_DISPLAY=snitch-wayland XDG_RUNTIME_DIR="$runtime_dir" \
+            timeout --signal=TERM 10s \
+            target/debug/examples/linux_gpui_prototype
+          status=$?
+          set -e
+          if [[ "$status" -ne 124 && "$status" -ne 143 ]]; then
+            exit "$status"
+          fi

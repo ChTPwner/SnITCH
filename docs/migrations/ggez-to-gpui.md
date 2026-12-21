@@ -16,8 +16,8 @@ completes each substantial item from the corresponding checklist entry.
 
 - [x] Select and record the GPUI crate versions and licensing.
 - [x] Build a minimal window prototype using `gpui` and `gpui_platform::application`.
-- [ ] Verify the prototype builds in CI for macOS, Windows, and Linux.
-- [ ] Verify Linux launch on both X11 and Wayland.
+- [x] Verify the prototype builds in CI for macOS, Windows, and Linux.
+- [x] Verify Linux launch on both X11 and Wayland.
 - [x] Confirm GPUI's current Linux native build dependencies and runtime libraries.
 - [ ] Confirm GPUI's minimum macOS deployment target.
 - [ ] Confirm the existing release packaging can ship the GPUI binary without
@@ -60,8 +60,10 @@ installs `libxkbcommon-dev`, `libwayland-dev`, `libvulkan-dev`, `libxcb1-dev`,
 `libxkbcommon-x11-dev`, and `libfontconfig1-dev` in addition to the existing
 ALSA and udev development packages. The dedicated
 `.github/workflows/gpui-prototype.yaml` workflow builds the Linux prototype on
-Linux and Windows and the macOS prototype on macOS; the CI checklist item
-remains open until all three runners pass.
+Linux and Windows and the macOS prototype on macOS. All three CI runners now
+pass. On Linux CI, the workflow launches the built prototype in both Xvfb
+(X11) and a headless Weston (Wayland) session and verifies that it remains
+running for ten seconds.
 
 **Gate:** do not begin replacing the app's rendering/event loop until the
 prototype builds on supported CI runners and the Linux backends and packaging
