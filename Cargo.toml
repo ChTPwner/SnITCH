@@ -16,8 +16,18 @@ quick-xml = { version = "^0.42", features = ["overlapped-lists", "serialize"] }
 dirs = "^7"
 ggez = "^0.10"
 rusb2snes = "^0.3.2"
+gpui = { version = "=0.3.0", default-features = false, optional = true }
+gpui_platform = { version = "=0.3.0", default-features = false, features = ["font-kit"], optional = true }
 
 log = "0.4"
 fern = "0.7"
 chrono = "0.4"
 toml = "^1.2.3+spec-1.1.0"
+
+[features]
+gpui-prototype = ["dep:gpui", "dep:gpui_platform"]
+
+[[example]]
+name = "macos_gpui_prototype"
+path = "examples/macos_gpui_prototype.rs"
+required-features = ["gpui-prototype"]

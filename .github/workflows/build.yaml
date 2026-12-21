@@ -27,5 +27,16 @@ jobs:
       if: ${{ runner.os == 'Linux' }}
       run: sudo apt-get update; sudo apt-get install --no-install-recommends libasound2-dev libudev-dev
 
+    - name: Verify macOS GPUI build tools
+      if: ${{ runner.os == 'macOS' }}
+      run: |
+        xcodebuild -version
+        xcrun --sdk macosx metal --version
+        xcrun --sdk macosx --find metallib
+
+    - name: Build macOS GPUI prototype
+      if: ${{ runner.os == 'macOS' }}
+      run: cargo build --example macos_gpui_prototype --features gpui-prototype
+
     - name: Run cargo build --release
       run: cargo build --release
