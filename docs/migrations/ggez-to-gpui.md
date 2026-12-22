@@ -64,10 +64,11 @@ installs `libxkbcommon-dev`, `libwayland-dev`, `libvulkan-dev`, `libxcb1-dev`,
 `libxkbcommon-x11-dev`, and `libfontconfig1-dev` in addition to the existing
 ALSA and udev development packages. The dedicated
 `.github/workflows/gpui-prototype.yaml` workflow builds the Linux prototype on
-Linux and Windows and the macOS prototype on macOS. All three CI runners now
-pass. On Linux CI, the workflow launches the built prototype in both Xvfb
-(X11) and a headless Weston (Wayland) session and verifies that it remains
-running for ten seconds.
+Linux and Windows and the macOS prototype on macOS. The Linux launch checks
+exercise X11 through Xvfb and Wayland through Weston running on Xvfb; the
+Wayland headless backend had no `wl_seat`, which GPUI requires. The Wayland
+check waits for Weston to create its socket and verifies that the prototype
+remains running for ten seconds. Re-run CI to verify the updated backend setup.
 
 **Packaging feasibility notes (2026-12-22):** The existing macOS packaging
 script was run in an isolated directory with the Apple Silicon GPUI debug

@@ -106,13 +106,26 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          Xvfb :99 -screen 0 1024x768x24 &
+          xvfb_pid=$!
+          sleep 1
           runtime_dir="$(mktemp -d)"
           chmod 700 "$runtime_dir"
-          XDG_RUNTIME_DIR="$runtime_dir" \
-            weston --backend=headless-backend.so --socket=snitch-wayland --idle-time=0 &
+          DISPLAY=:99 XDG_RUNTIME_DIR="$runtime_dir" \
+            weston --backend=x11-backend.so --socket=snitch-wayland --idle-time=0 &
           weston_pid=$!
-          trap 'kill "$weston_pid" 2>/dev/null || true; rm -f "$runtime_dir/snitch-wayland" "$runtime_dir/snitch-wayland.lock"; rmdir "$runtime_dir" 2>/dev/null || true' EXIT
-          sleep 2
+          trap 'kill "$weston_pid" "$xvfb_pid" 2>/dev/null || true; rm -f "$runtime_dir/snitch-wayland" "$runtime_dir/snitch-wayland.lock"; rmdir "$runtime_dir" 2>/dev/null || true' EXIT
+          for _ in {1..50}; do
+            if [[ -S "$runtime_dir/snitch-wayland" ]]; then
+              break
+            fi
+            if ! kill -0 "$weston_pid" 2>/dev/null; then
+              wait "$weston_pid" || true
+              exit 1
+            fi
+            sleep 0.1
+          done
+          test -S "$runtime_dir/snitch-wayland"
 
           set +e
           WAYLAND_DISPLAY=snitch-wayland XDG_RUNTIME_DIR="$runtime_dir" \
