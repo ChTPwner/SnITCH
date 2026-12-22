@@ -6,6 +6,9 @@ Replace ggez's rendering and event loop with GPUI while preserving SnITCH's
 existing behavior: SNES input polling, RetroSpy-compatible skins, configuration
 and log locations, keyboard shortcuts, window sizing, and supported release
 channels. This is a framework migration, not a feature redesign.
+For macOS, the GPUI migration targets Apple Silicon (arm64); Intel macOS is
+out of scope. Validate currently maintained macOS releases rather than macOS
+11. Linux and Windows release targets remain in scope.
 
 Track implementation progress here. Link the pull request or commit that
 completes each substantial item from the corresponding checklist entry.
@@ -19,7 +22,6 @@ completes each substantial item from the corresponding checklist entry.
 - [x] Verify the prototype builds in CI for macOS, Windows, and Linux.
 - [x] Verify Linux launch on both X11 and Wayland.
 - [x] Confirm GPUI's current Linux native build dependencies and runtime libraries.
-- [ ] Confirm GPUI's minimum macOS deployment target.
 - [ ] Confirm the existing release packaging can ship the GPUI binary without
   breaking artifact names or desktop integration.
 
@@ -51,9 +53,9 @@ states that its macOS 12.0 Metal shader build target does not establish a
 standalone application's minimum runtime version. On Apple Silicon with Rust
 1.100.1 and Xcode 27.3, `vtool -show-build` reports `minos 11.0` for the
 prototype; that is the Mach-O deployment target, not proof it runs on macOS
-11. The existing bundle minimum (10.12) is unverified and has not been changed.
-Establish and test a supported minimum on the oldest supported macOS version
-for each release architecture before changing the plist or completing the gate.
+11 or a requirement to support that release. Determining an exact minimum
+runtime version is not a migration gate. The existing bundle minimum (10.12)
+remains unchanged.
 
 **Linux feasibility notes (2026-12-21):** The prototype is pinned behind the
 `gpui-prototype` feature and builds with the same GPUI 0.3.0 crates on Linux.
@@ -68,20 +70,24 @@ Linux and Windows and the macOS prototype on macOS. The Linux launch checks
 exercise X11 through Xvfb and Wayland through Weston running on Xvfb; the
 Wayland headless backend had no `wl_seat`, which GPUI requires. The Wayland
 check waits for Weston to create its socket and verifies that the prototype
-remains running for ten seconds. Re-run CI to verify the updated backend setup.
+remains running for ten seconds. Both checks passed in
+[run 51048914988](https://github.com/ChTPwner/SnITCH/actions/runs/51048914988/job/157615740319).
 
 **Packaging feasibility notes (2026-12-22):** The existing macOS packaging
 script was run in an isolated directory with the Apple Silicon GPUI debug
 prototype substituted for `target/release/SnITCH`. The resulting
 `SnITCH-arm64.dmg` passed image and ad-hoc signature verification; its app
 bundle, icon, and `/Applications` link were present, and its executable remained
-running for five seconds on macOS 27.3. The prototype workflow now includes a
-similar packaging smoke check; its CI result remains to be verified. This is
-not yet proof of the final release binary or of Windows, Linux, Intel macOS, or
-Flatpak packaging. The release workflow currently produces only an arm64
-macOS DMG; the Flatpak manifest is deferred and references a different Linux
-asset name. Verify those channels and their desktop integration before marking
-the packaging item complete.
+running for five seconds on macOS 27.3. A similar packaging smoke check passed
+on the macOS 26.7.3 arm64 CI runner in
+[run 51048914988](https://github.com/ChTPwner/SnITCH/actions/runs/51048914988/job/157615740780).
+The prototype workflow also stages Linux and Windows binaries using the release
+asset names, and runs the staged Linux binary through both display backends;
+these new checks still require CI verification. This is not yet proof of the
+final release binary or of Windows, Linux, or Flatpak packaging. The release
+workflow produces an arm64 macOS DMG; the Flatpak manifest is deferred and
+references a different Linux asset name. Verify those channels and their desktop
+integration before marking the packaging item complete.
 
 **Gate:** do not begin replacing the app's rendering/event loop until the
 prototype builds on supported CI runners and the Linux backends and packaging
@@ -89,13 +95,13 @@ requirements are understood.
 
 ### 2. Decouple skin data from ggez
 
-- [ ] Separate parsed skin metadata from renderer-owned image handles in
+- [x] Separate parsed skin metadata from renderer-owned image handles in
   `src/skins/`.
-- [ ] Keep the skin model independent of GPUI and ggez: background and button
+- [x] Keep the skin model independent of GPUI and ggez: background and button
   asset paths, dimensions, and button coordinates.
-- [ ] Preserve the existing RetroSpy XML format, skin validation, button
+- [x] Preserve the existing RetroSpy XML format, skin validation, button
   mapping, and skin/background cycling.
-- [ ] Add or retain focused tests for valid/invalid skins, button ordering,
+- [x] Add or retain focused tests for valid/invalid skins, button ordering,
   and missing required assets.
 - [ ] Add a GPUI asset-loading layer with clear errors for unavailable or invalid images.
 
@@ -133,12 +139,12 @@ requirements are understood.
 
 - [x] Add GPUI's required Linux build dependencies and platform features to
   `.github/workflows/gpui-prototype.yaml`.
-- [ ] Verify `.github/workflows/release.yaml` builds and packages all currently
-  published target artifacts.
+- [ ] Verify `.github/workflows/release.yaml` builds and packages all supported
+  target artifacts.
 - [ ] Verify Flatpak runtime libraries, permissions, and launch behavior;
   update vendored Cargo sources if they are used by the build.
   **Deferred until Flatpak is ready.**
-- [ ] Verify the macOS app bundle, icon, signing, and deployment target.
+- [ ] Verify the Apple Silicon macOS app bundle, icon, and signing.
 - [ ] Update README and appstream metadata to describe GPUI instead of ggez.
 - [ ] Preserve config/log paths, release asset names, and desktop integration
   unless a documented platform limitation requires a change.

@@ -4,7 +4,6 @@ use crate::skins::background::Background;
 use crate::skins::button::Button;
 use crate::skins::{buttons_map_to_array, get_wanted_background, load_file};
 use crate::skins::{parse_attributes, ButtonsMap};
-use ggez::Context;
 use quick_xml::events::Event;
 use quick_xml::Reader;
 use std::collections::BTreeMap;
@@ -23,9 +22,9 @@ pub struct SkinData {
 }
 
 impl SkinData {
-    pub fn new(config: &SkinConfig, ctx: &mut Context) -> Result<SkinData, Box<dyn Error>> {
+    pub fn new(config: &SkinConfig) -> Result<SkinData, Box<dyn Error>> {
         Ok(SkinData {
-            current_skin: Skin::new(config, ctx)?,
+            current_skin: Skin::new(config)?,
             available_skins: SkinData::get_available_skins(&config.skins_path)?,
         })
     }
@@ -85,7 +84,6 @@ impl SkinData {
     pub fn get_previous_skin(
         &mut self,
         skin_config: &mut SkinConfig,
-        ctx: &mut Context,
     ) -> Result<(), Box<dyn Error>> {
         // find the current skin index
         let index = &self.get_current_skin_index(&skin_config.skin_name)?;
@@ -93,25 +91,19 @@ impl SkinData {
         skin_config.skin_name = self.available_skins
             [(index + self.available_skins.len() - 1) % self.available_skins.len()]
         .clone();
-        dbg!(&skin_config.skin_name);
         skin_config.skin_background = None;
-        self.current_skin = Skin::new(skin_config, ctx)?;
+        self.current_skin = Skin::new(skin_config)?;
         Ok(())
     }
 
-    pub fn get_next_skin(
-        &mut self,
-        skin_config: &mut SkinConfig,
-        ctx: &mut Context,
-    ) -> Result<(), Box<dyn Error>> {
+    pub fn get_next_skin(&mut self, skin_config: &mut SkinConfig) -> Result<(), Box<dyn Error>> {
         // find the current skin index
         let index = &self.get_current_skin_index(&skin_config.skin_name)?;
         // set the new skin name
         skin_config.skin_name =
             self.available_skins[(index + 1) % self.available_skins.len()].clone();
-        dbg!(&skin_config.skin_name);
         skin_config.skin_background = None;
-        self.current_skin = Skin::new(skin_config, ctx)?;
+        self.current_skin = Skin::new(skin_config)?;
         skin_config.skin_background = Some(self.current_skin.background.name.to_owned());
         Ok(())
     }
@@ -125,13 +117,11 @@ pub struct Skin {
 }
 
 impl Skin {
-    pub fn new(config: &SkinConfig, ctx: &mut Context) -> Result<Skin, Box<dyn Error>> {
-        let file_path = config
-            .skins_path
-            .join(&config.skin_name)
-            .join(SKIN_FILE_NAME);
+    pub fn new(config: &SkinConfig) -> Result<Skin, Box<dyn Error>> {
+        let skin_dir = config.skins_path.join(&config.skin_name);
+        let file_path = skin_dir.join(SKIN_FILE_NAME);
         let mut available_backgrounds: Vec<String> = Vec::new();
-        let (backgrounds, buttons) = Skin::get_layout(file_path, &config.skin_name, ctx)?;
+        let (backgrounds, buttons) = Skin::get_layout(file_path, &skin_dir)?;
         for background in &backgrounds {
             available_backgrounds.push(background.name.clone());
         }
@@ -166,9 +156,8 @@ impl Skin {
         Ok(new_name)
     }
 
-    fn get_layout(file_path: PathBuf, skin_dir_name: &str, ctx: &mut Context) -> LayoutResult {
+    fn get_layout(file_path: PathBuf, skin_dir: &Path) -> LayoutResult {
         let file = load_file(&file_path)?;
-        // let layout_name = Path::new(name);
         let mut reader = Reader::from_str(&file);
         let mut _metadata: HashMap<String, String> = HashMap::new();
         let mut backgrounds: Vec<Background> = Vec::new();
@@ -178,16 +167,23 @@ impl Skin {
             match reader.read_event() {
                 Ok(Event::Empty(t)) => match t.name().as_ref() {
                     "background" => {
-                        let bg = Background::new(t, skin_dir_name, ctx)?;
+                        let bg = Background::new(t, skin_dir)?;
                         backgrounds.push(bg);
                     }
                     "button" => {
-                        let bt = Button::new(t, skin_dir_name, ctx)?;
+                        let bt = Button::new(t, skin_dir)?;
                         buttons.insert(bt.name, bt);
                     }
                     _ => {}
                 },
-                Err(e) => panic!("Error at position {}: {:?}", reader.buffer_position(), e),
+                Err(e) => {
+                    return Err(format!(
+                        "Error parsing skin at position {}: {}",
+                        reader.buffer_position(),
+                        e
+                    )
+                    .into())
+                }
                 Ok(Event::Eof) => break,
                 _ => (),
             }

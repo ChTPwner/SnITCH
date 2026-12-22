@@ -31,7 +31,7 @@ impl InputViewer {
     pub fn new(ctx: &mut Context, config: AppConfig) -> Result<Self, Box<dyn Error>> {
         let controller = ControllerData::new(&config.controller)?;
         let config_copy = config.clone();
-        let skin = SkinData::new(&config.skin, ctx)?;
+        let skin = SkinData::new(&config.skin)?;
 
         // Set the window size
 
@@ -39,8 +39,8 @@ impl InputViewer {
         let window_title = format!("{} - {}", APP_NAME, controller.layout_name);
         InputViewer::set_size(ctx, &skin)?;
         ctx.gfx.set_mode(conf::WindowMode {
-            width: skin.current_skin.background.width,
-            height: skin.current_skin.background.height,
+            width: skin.current_skin.background.width as f32,
+            height: skin.current_skin.background.height as f32,
             resizable: true,
             resize_on_scale_factor_change: false,
             ..Default::default()
@@ -62,8 +62,8 @@ impl InputViewer {
 
     fn set_size(ctx: &mut Context, skin: &SkinData) -> Result<(), Box<dyn Error>> {
         ctx.gfx.set_drawable_size(
-            skin.current_skin.background.width,
-            skin.current_skin.background.height,
+            skin.current_skin.background.width as f32,
+            skin.current_skin.background.height as f32,
         )?;
         Ok(())
     }
@@ -128,7 +128,7 @@ impl event::EventHandler for InputViewer {
             match self.skin.current_skin.get_next_background() {
                 Ok(s) => {
                     self.config.skin.skin_background = Some(s);
-                    self.skin = match SkinData::new(&self.config.skin, ctx) {
+                    self.skin = match SkinData::new(&self.config.skin) {
                         Ok(s) => s,
                         Err(e) => {
                             self.error_message = Some(format!("Error changing background: {}", e));
@@ -145,7 +145,7 @@ impl event::EventHandler for InputViewer {
             .is_logical_key_just_released(&Key::Character("h".into()))
         {
             // get previous skin
-            match self.skin.get_previous_skin(&mut self.config.skin, ctx) {
+            match self.skin.get_previous_skin(&mut self.config.skin) {
                 Ok(_) => match InputViewer::set_size(ctx, &self.skin) {
                     Ok(_) => {}
                     Err(e) => self.error_message = Some(format!("Error resizing window: {}", e)),
@@ -159,7 +159,7 @@ impl event::EventHandler for InputViewer {
             .is_logical_key_just_released(&Key::Character("l".into()))
         {
             // get next skin
-            match self.skin.get_next_skin(&mut self.config.skin, ctx) {
+            match self.skin.get_next_skin(&mut self.config.skin) {
                 Ok(_) => match InputViewer::set_size(ctx, &self.skin) {
                     Ok(_) => {}
                     Err(e) => self.error_message = Some(format!("Error resizing window: {}", e)),
@@ -202,15 +202,31 @@ impl event::EventHandler for InputViewer {
         let mut canvas = graphics::Canvas::from_frame(ctx, Color::BLACK);
 
         // draw background
-        canvas.draw(&self.skin.current_skin.background.image, DrawParam::new());
+        let background =
+            graphics::Image::from_path(ctx, &self.skin.current_skin.background.image_path)?;
+        canvas.draw(&background, DrawParam::new());
 
         // Draw inputs
         self.events.iter().for_each(|event| {
-            let button_image = &self.skin.current_skin.buttons[event].image;
-            canvas.draw(
-                button_image,
-                DrawParam::default().dest(self.skin.current_skin.buttons[event].rect.point()),
-            );
+            let button = &self.skin.current_skin.buttons[event];
+            match graphics::Image::from_path(ctx, &button.image_path) {
+                Ok(button_image) => {
+                    canvas.draw(
+                        &button_image,
+                        DrawParam::default().dest([button.x, button.y]).scale([
+                            button.width as f32 / button_image.width() as f32,
+                            button.height as f32 / button_image.height() as f32,
+                        ]),
+                    );
+                }
+                Err(error) => {
+                    log::error!(
+                        "Failed to load button '{}': {}",
+                        button.image_path.display(),
+                        error
+                    );
+                }
+            }
         });
 
         // draw error message

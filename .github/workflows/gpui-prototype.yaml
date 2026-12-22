@@ -52,6 +52,23 @@ jobs:
       - name: Build GPUI prototype
         run: cargo build --example ${{ matrix.example }} --features gpui-prototype
 
+      - name: Stage Linux and Windows prototype assets
+        if: ${{ runner.os == 'Linux' || runner.os == 'Windows' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p prototype-assets
+          if [[ "$RUNNER_OS" == "Linux" ]]; then
+            source=target/debug/examples/linux_gpui_prototype
+            asset=prototype-assets/SnITCH-linux-x86_64
+          else
+            source=target/debug/examples/linux_gpui_prototype.exe
+            asset=prototype-assets/SnITCH-windows-x86_64.exe
+          fi
+          cp "$source" "$asset"
+          cmp "$source" "$asset"
+          test -s "$asset"
+
       - name: Package macOS GPUI prototype
         if: ${{ runner.os == 'macOS' }}
         shell: bash
@@ -94,11 +111,12 @@ jobs:
 
           set +e
           DISPLAY=:99 timeout --signal=TERM 10s \
-            target/debug/examples/linux_gpui_prototype
+            prototype-assets/SnITCH-linux-x86_64
           status=$?
           set -e
-          if [[ "$status" -ne 124 && "$status" -ne 143 ]]; then
-            exit "$status"
+          if [[ "$status" -ne 124 ]]; then
+            echo "X11 prototype exited before the timeout (status $status)" >&2
+            exit 1
           fi
 
       - name: Launch Linux GPUI prototype on Wayland
@@ -130,9 +148,10 @@ jobs:
           set +e
           WAYLAND_DISPLAY=snitch-wayland XDG_RUNTIME_DIR="$runtime_dir" \
             timeout --signal=TERM 10s \
-            target/debug/examples/linux_gpui_prototype
+            prototype-assets/SnITCH-linux-x86_64
           status=$?
           set -e
-          if [[ "$status" -ne 124 && "$status" -ne 143 ]]; then
-            exit "$status"
+          if [[ "$status" -ne 124 ]]; then
+            echo "Wayland prototype exited before the timeout (status $status)" >&2
+            exit 1
           fi

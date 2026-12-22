@@ -1,33 +1,35 @@
-use ggez::{graphics::Image, Context};
 use quick_xml::events::BytesStart;
-use std::{
-    error::Error,
-    path::{Path, MAIN_SEPARATOR_STR},
-};
+use std::{error::Error, path::PathBuf};
 
 use crate::skins::parse_attributes;
 
 #[derive(Debug, Clone)]
 pub struct Background {
     pub name: String,
-    pub image: Image,
-    pub width: f32,
-    pub height: f32,
+    pub image_path: PathBuf,
+    pub width: u32,
+    pub height: u32,
 }
 
 impl Background {
-    pub fn new(t: BytesStart, skin_dir: &str, ctx: &mut Context) -> Result<Self, Box<dyn Error>> {
+    pub fn new(t: BytesStart, skin_dir: &std::path::Path) -> Result<Self, Box<dyn Error>> {
         let attributes = parse_attributes(t)?;
-        let image_path = Path::new(MAIN_SEPARATOR_STR)
-            .join(skin_dir)
-            .join(&attributes["image"]);
-        let image = Image::from_path(ctx, image_path)?;
-        let width = image.width() as f32;
-        let height = image.height() as f32;
+        let image_rel = attributes.get("image").ok_or("missing background image")?;
+        let image_path = skin_dir.join(image_rel);
+        let (width, height) = image::image_dimensions(&image_path).map_err(|error| {
+            format!(
+                "Failed to load background '{}': {}",
+                image_path.display(),
+                error
+            )
+        })?;
 
         Ok(Self {
-            name: attributes["name"].to_owned().to_lowercase(),
-            image,
+            name: attributes
+                .get("name")
+                .ok_or("missing background name")?
+                .to_lowercase(),
+            image_path,
             width,
             height,
         })
