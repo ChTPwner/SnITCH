@@ -46,10 +46,14 @@ rustup run stable cargo run --example macos_gpui_prototype --features gpui-proto
 ```
 
 The prototype confirmation covers the default Metal shader-build path and a
-visible macOS launch; CI build verification remains pending. GPUI documents
-macOS 12.0 as the Metal shader build target, but explicitly does not identify
-that as the minimum runtime version. The existing bundle minimum (10.12) is
-therefore unverified and has not been changed.
+visible macOS launch. [GPUI's macOS documentation](https://gpui.rs/docs/platforms/macos/)
+states that its macOS 12.0 Metal shader build target does not establish a
+standalone application's minimum runtime version. On Apple Silicon with Rust
+1.100.1 and Xcode 27.3, `vtool -show-build` reports `minos 11.0` for the
+prototype; that is the Mach-O deployment target, not proof it runs on macOS
+11. The existing bundle minimum (10.12) is unverified and has not been changed.
+Establish and test a supported minimum on the oldest supported macOS version
+for each release architecture before changing the plist or completing the gate.
 
 **Linux feasibility notes (2026-12-21):** The prototype is pinned behind the
 `gpui-prototype` feature and builds with the same GPUI 0.3.0 crates on Linux.
@@ -64,6 +68,19 @@ Linux and Windows and the macOS prototype on macOS. All three CI runners now
 pass. On Linux CI, the workflow launches the built prototype in both Xvfb
 (X11) and a headless Weston (Wayland) session and verifies that it remains
 running for ten seconds.
+
+**Packaging feasibility notes (2026-12-22):** The existing macOS packaging
+script was run in an isolated directory with the Apple Silicon GPUI debug
+prototype substituted for `target/release/SnITCH`. The resulting
+`SnITCH-arm64.dmg` passed image and ad-hoc signature verification; its app
+bundle, icon, and `/Applications` link were present, and its executable remained
+running for five seconds on macOS 27.3. The prototype workflow now includes a
+similar packaging smoke check; its CI result remains to be verified. This is
+not yet proof of the final release binary or of Windows, Linux, Intel macOS, or
+Flatpak packaging. The release workflow currently produces only an arm64
+macOS DMG; the Flatpak manifest is deferred and references a different Linux
+asset name. Verify those channels and their desktop integration before marking
+the packaging item complete.
 
 **Gate:** do not begin replacing the app's rendering/event loop until the
 prototype builds on supported CI runners and the Linux backends and packaging

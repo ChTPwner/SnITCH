@@ -52,6 +52,36 @@ jobs:
       - name: Build GPUI prototype
         run: cargo build --example ${{ matrix.example }} --features gpui-prototype
 
+      - name: Package macOS GPUI prototype
+        if: ${{ runner.os == 'macOS' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = arm64
+          fixture="$(mktemp -d "$RUNNER_TEMP/snitch-gpui-package.XXXXXX")"
+          mkdir -p "$fixture/dist/MacOS" "$fixture/target/release"
+          cp dist/MacOS/package_macos.sh "$fixture/dist/MacOS/"
+          cp Cargo.toml Cargo.lock README.md "$fixture/"
+          cp -R src examples images confs "$fixture/"
+          cp target/debug/examples/macos_gpui_prototype "$fixture/target/release/SnITCH"
+          cd "$fixture"
+          ARCH=arm64 bash dist/MacOS/package_macos.sh
+          test -x dist/MacOS/build/SnITCH.app/Contents/MacOS/SnITCH
+          test -f dist/MacOS/build/SnITCH.app/Contents/Resources/AppIcon.icns
+          test "$(plutil -extract CFBundleExecutable raw dist/MacOS/build/SnITCH.app/Contents/Info.plist)" = SnITCH
+          test "$(plutil -extract CFBundleIdentifier raw dist/MacOS/build/SnITCH.app/Contents/Info.plist)" = com.github.chtpwner.SnITCH
+          codesign --verify --deep --strict dist/MacOS/build/SnITCH.app
+          hdiutil verify dist/MacOS/build/SnITCH-arm64.dmg
+          mkdir "$fixture/mount"
+          hdiutil attach -nobrowse -readonly -mountpoint "$fixture/mount" \
+            dist/MacOS/build/SnITCH-arm64.dmg
+          trap 'hdiutil detach "$fixture/mount"' EXIT
+          test -x "$fixture/mount/SnITCH.app/Contents/MacOS/SnITCH"
+          test -f "$fixture/mount/SnITCH.app/Contents/Resources/AppIcon.icns"
+          test -L "$fixture/mount/Applications"
+          test "$(readlink "$fixture/mount/Applications")" = /Applications
+          codesign --verify --deep --strict "$fixture/mount/SnITCH.app"
+
       - name: Launch Linux GPUI prototype on X11
         if: ${{ runner.os == 'Linux' }}
         shell: bash
