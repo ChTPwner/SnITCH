@@ -103,7 +103,34 @@ requirements are understood.
   mapping, and skin/background cycling.
 - [x] Add or retain focused tests for valid/invalid skins, button ordering,
   and missing required assets.
-- [ ] Add a GPUI asset-loading layer with clear errors for unavailable or invalid images.
+- [x] Add a GPUI asset-loading layer with clear errors for unavailable or invalid images.
+
+The GPUI asset layer is feature-gated by `gpui-prototype`, validates native
+image dimensions, and reports missing, invalid, unsupported, or dimension-
+mismatched assets. Focused tests pass with `cargo test --features
+gpui-prototype`; baseline `cargo test` and the macOS prototype build also pass.
+
+The ggez renderer loads the selected skin's images from native paths when the
+skin changes and retains the textures between frames. A macOS smoke test with
+the `snes-super-famicom-squabbler` skin remained running for eight seconds
+without a draw error; visual parity, cycling, and button overlays still need
+manual verification.
+
+On macOS, ggez's startup scale-factor event previously restored its default
+800x600 drawable size after loading a 320x120 skin. Synchronizing its context
+configuration with the selected skin corrected the isolated launch: the window
+content measured 320x120 physical pixels on a 2x display. Skin cycling and
+moving the window between displays still need manual verification.
+
+On macOS, a blank window used a full CPU core while the main thread repeatedly
+acquired a surface texture inside ggez's `begin_frame`. ggez 0.10.0 retries
+occluded surfaces without returning to the event loop. The dependency is
+temporarily pinned to the upstream merge of
+[ggez/ggez#1350](https://github.com/ggez/ggez/pull/1350), which skips
+occluded frames. An isolated macOS launch reached update callbacks after
+surface-acquisition attempts; visual recovery and Linux/Windows builds still
+need verification. The pinned revision also updates ggez's graphics
+dependencies, including wgpu 29 to 30.
 
 ### 3. Add GPUI rendering and interactions
 
@@ -125,6 +152,11 @@ requirements are understood.
   and publish button/connection/error state back to the UI.
 - [ ] Preserve current connect, attach, disconnect, reconnect, and error-display behavior.
 - [ ] Verify the UI remains responsive while the endpoint is unavailable or slow.
+
+The current ggez viewer owns `SyncClient` exclusively in a polling worker and
+displays connection status from a shared snapshot. Tests cover an empty device
+list, a blocked connection, layout changes, and reconnection; visual verification
+and GPUI integration remain outstanding.
 
 ### 5. Switch application startup and remove ggez
 

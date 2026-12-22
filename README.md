@@ -3,6 +3,8 @@
 ![image info](images/snes_controller.png)
 
 Displays your SNES input reading directly from the console data.
+SnITCH reads controller state from SNES memory via a usb2snes device; it does
+not connect directly to a controller.
 Built in Rust with [ggez](https://ggez.rs).
 
 Completely compatible with the [RetroSpy](https://retro-spy.com) Skin format for Super Nintendo controllers.
@@ -163,6 +165,9 @@ port = 23074
 ```
 
 [Settings file example can be found here](./confs/settings.toml)
+
+SnITCH displays a connection status when the usb2snes service is unavailable
+or no usb2snes device is attached, and retries automatically.
 
 ### For Linux and MacOS
 

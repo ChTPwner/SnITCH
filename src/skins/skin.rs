@@ -16,6 +16,7 @@ type LayoutResult = Result<(Vec<Background>, BTreeMap<Pressed, Button>), Box<dyn
 
 const SKIN_FILE_NAME: &str = "skin.xml";
 
+#[derive(Clone)]
 pub struct SkinData {
     pub current_skin: Skin,
     pub available_skins: Vec<String>,
@@ -93,6 +94,7 @@ impl SkinData {
         .clone();
         skin_config.skin_background = None;
         self.current_skin = Skin::new(skin_config)?;
+        skin_config.skin_background = Some(self.current_skin.background.name.to_owned());
         Ok(())
     }
 
@@ -109,7 +111,7 @@ impl SkinData {
     }
 }
 
-// #[derive(Debug)]
+#[derive(Clone)]
 pub struct Skin {
     pub background: Background,
     pub buttons: Box<ButtonsMap>,
@@ -189,5 +191,95 @@ impl Skin {
             }
         }
         Ok((backgrounds, buttons))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    fn temp_skins() -> (PathBuf, SkinConfig) {
+        let root = std::env::temp_dir().join(format!(
+            "snitch-skin-cycling-{}-{}",
+            std::process::id(),
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        for skin_name in ["valid1", "valid2"] {
+            let skin_dir = root.join(skin_name);
+            std::fs::create_dir_all(&skin_dir).unwrap();
+            image::RgbaImage::from_pixel(1, 1, image::Rgba([255, 255, 255, 255]))
+                .save(skin_dir.join("background.png"))
+                .unwrap();
+            image::RgbaImage::from_pixel(1, 1, image::Rgba([255, 255, 255, 255]))
+                .save(skin_dir.join("button.png"))
+                .unwrap();
+
+            let background_count = if skin_name == "valid1" { 2 } else { 1 };
+            let mut xml =
+                String::from("<?xml version=\"1.0\"?><skin name=\"test\" type=\"snes\">\n");
+            for index in 0..background_count {
+                xml.push_str(&format!(
+                    "<background name=\"background{}\" image=\"background.png\" />\n",
+                    index
+                ));
+            }
+            for (name, index) in [
+                ("r", 0),
+                ("l", 1),
+                ("x", 2),
+                ("a", 3),
+                ("right", 4),
+                ("left", 5),
+                ("down", 6),
+                ("up", 7),
+                ("start", 8),
+                ("select", 9),
+                ("y", 10),
+                ("b", 11),
+            ] {
+                xml.push_str(&format!(
+                    "<button name=\"{}\" image=\"button.png\" x=\"{}\" y=\"{}\" />\n",
+                    name, index, index
+                ));
+            }
+            xml.push_str("</skin>");
+            std::fs::write(skin_dir.join("skin.xml"), xml).unwrap();
+        }
+
+        let config = SkinConfig {
+            skins_path: root.clone(),
+            skin_name: "valid1".to_string(),
+            skin_background: None,
+        };
+        (root, config)
+    }
+
+    #[test]
+    fn skin_and_background_cycling_wrap_and_preserve_selections() {
+        let (root, mut config) = temp_skins();
+        let mut skin_data = SkinData::new(&config).unwrap();
+        assert_eq!(skin_data.current_skin.background.name, "background0");
+
+        assert_eq!(
+            skin_data.current_skin.get_next_background().unwrap(),
+            "background1"
+        );
+        config.skin_background = Some(skin_data.current_skin.get_next_background().unwrap());
+        skin_data = SkinData::new(&config).unwrap();
+        assert_eq!(skin_data.current_skin.background.name, "background1");
+
+        skin_data.get_next_skin(&mut config).unwrap();
+        assert_eq!(config.skin_name, "valid2");
+        assert_eq!(config.skin_background.as_deref(), Some("background0"));
+
+        skin_data.get_previous_skin(&mut config).unwrap();
+        assert_eq!(config.skin_name, "valid1");
+        assert_eq!(config.skin_background.as_deref(), Some("background0"));
+
+        std::fs::remove_dir_all(root).unwrap();
     }
 }

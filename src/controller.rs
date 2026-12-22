@@ -3,6 +3,7 @@ pub mod buttons_iter;
 pub mod controller_addresses;
 pub mod controller_impl;
 pub mod pressed;
+pub mod usb_polling;
 
 #[cfg(test)]
 mod tests {

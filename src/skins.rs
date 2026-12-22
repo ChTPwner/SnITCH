@@ -3,6 +3,9 @@ mod button;
 mod button_map;
 pub mod skin;
 
+#[cfg(feature = "gpui-prototype")]
+pub mod gpui_assets;
+
 use quick_xml::events::BytesStart;
 
 use crate::skins::background::Background;
