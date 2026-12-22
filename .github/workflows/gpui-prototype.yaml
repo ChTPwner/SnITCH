@@ -52,6 +52,9 @@ jobs:
       - name: Build GPUI prototype
         run: cargo build --example ${{ matrix.example }} --features gpui-prototype
 
+      - name: Check current application
+        run: cargo check --bin SnITCH
+
       - name: Stage Linux and Windows prototype assets
         if: ${{ runner.os == 'Linux' || runner.os == 'Windows' }}
         shell: bash

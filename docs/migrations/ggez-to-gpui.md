@@ -82,9 +82,11 @@ running for five seconds on macOS 27.3. A similar packaging smoke check passed
 on the macOS 26.7.3 arm64 CI runner in
 [run 51048914988](https://github.com/ChTPwner/SnITCH/actions/runs/51048914988/job/157615740780).
 The prototype workflow also stages Linux and Windows binaries using the release
-asset names, and runs the staged Linux binary through both display backends;
-these new checks still require CI verification. This is not yet proof of the
-final release binary or of Windows, Linux, or Flatpak packaging. The release
+asset names, and runs the staged Linux binary through both display backends.
+These checks passed in
+[run 51114526481](https://github.com/ChTPwner/SnITCH/actions/runs/51114526481);
+the Windows check stages but does not launch the binary. This is not yet proof
+of the final release binary or of Windows, Linux, or Flatpak packaging. The release
 workflow produces an arm64 macOS DMG; the Flatpak manifest is deferred and
 references a different Linux asset name. Verify those channels and their desktop
 integration before marking the packaging item complete.
@@ -130,7 +132,9 @@ temporarily pinned to the upstream merge of
 occluded frames. An isolated macOS launch reached update callbacks after
 surface-acquisition attempts; visual recovery and Linux/Windows builds still
 need verification. The pinned revision also updates ggez's graphics
-dependencies, including wgpu 29 to 30.
+dependencies, including wgpu 29 to 30. The prototype workflow now checks the
+current application on all three platforms to catch build regressions from
+this pin and the USB worker; those new checks await a CI run.
 
 ### 3. Add GPUI rendering and interactions
 
@@ -144,7 +148,7 @@ dependencies, including wgpu 29 to 30.
 
 ### 4. Keep USB polling off the UI thread
 
-- [ ] Check `rusb2snes::SyncClient` thread-safety and choose a worker/channel
+- [x] Check `rusb2snes::SyncClient` thread-safety and choose a worker/channel
   design that respects its constraints.
 - [ ] Keep connection, attach, polling, and reconnect operations out of GPUI
   event handlers and rendering.
@@ -153,10 +157,15 @@ dependencies, including wgpu 29 to 30.
 - [ ] Preserve current connect, attach, disconnect, reconnect, and error-display behavior.
 - [ ] Verify the UI remains responsive while the endpoint is unavailable or slow.
 
-The current ggez viewer owns `SyncClient` exclusively in a polling worker and
-displays connection status from a shared snapshot. Tests cover an empty device
-list, a blocked connection, layout changes, and reconnection; visual verification
-and GPUI integration remain outstanding.
+`rusb2snes` 0.3.2's `SyncClient` owns a synchronous WebSocket; its operations
+require mutable access and can block. The current worker's `Send` bound and
+thread spawn compile with `RusbClient` containing `Option<SyncClient>`, verifying
+that it can be transferred to the worker on the tested target. The worker
+creates and exclusively owns the connected client, receives layout changes
+through a channel, and publishes snapshots behind a mutex. The ggez viewer
+reads those snapshots without performing USB operations itself. Tests cover
+an empty device list, a blocked connection, layout changes, and reconnection;
+visual verification and GPUI integration remain outstanding.
 
 ### 5. Switch application startup and remove ggez
 
