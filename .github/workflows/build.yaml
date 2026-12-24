@@ -32,7 +32,7 @@ jobs:
           libvulkan-dev libxcb1-dev libxkbcommon-x11-dev libfontconfig1-dev
 
     - name: Run cargo test
-      run: cargo test --locked
+      run: cargo test
 
-    - name: Run cargo build --release
-      run: cargo build --release --locked
+    - name: Run cargo build
+      run: cargo build --release
