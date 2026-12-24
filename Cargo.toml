@@ -33,13 +33,3 @@ tungstenite = "^0.28"
 
 [features]
 gpui-prototype = []
-
-[[example]]
-name = "macos_gpui_prototype"
-path = "examples/macos_gpui_prototype.rs"
-required-features = ["gpui-prototype"]
-
-[[example]]
-name = "linux_gpui_prototype"
-path = "examples/linux_gpui_prototype.rs"
-required-features = ["gpui-prototype"]

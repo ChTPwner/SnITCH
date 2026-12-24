@@ -5,10 +5,7 @@
 SnITCH is a Rust desktop input HUD for SNES controller data. It uses GPUI for
 rendering, with RetroSpy-compatible skin support and rusb2snes/SNI
 connectivity.
-
-The repository has migrated from ggez to GPUI; release and packaging
-verification is still open. Preserve existing behavior unless the request
-explicitly changes it.
+Preserve existing behavior unless the request explicitly changes it.
 
 ## Repository layout
 
@@ -21,9 +18,17 @@ explicitly changes it.
   paths and logging.
 - `confs/`: example configuration files.
 - `dist/`: platform-specific packaging and distribution assets.
-- `docs/migrations/ggez-to-gpui.md`: migration scope and progress checklist.
-- `.github/skills/ggez-to-gpui/SKILL.md`: detailed migration conventions.
-- `examples/`: optional macOS and Linux GPUI feasibility prototypes.
+
+## Runtime architecture
+
+- GPUI owns the window, rendering, focus, mouse interaction, and key handling.
+- Controller layouts, memory addresses, and 12-button state live under
+  `src/controller/`.
+- RetroSpy-compatible XML and image loading live under `src/skins/`.
+- USB polling runs through `UsbPolling` and must remain outside GPUI render
+  and event-handler paths.
+- Configuration uses the existing TOML format and platform-specific settings
+  paths. Do not silently change defaults or formats.
 
 ## Working conventions
 
@@ -38,26 +43,14 @@ explicitly changes it.
 - Preserve platform-specific settings and log paths documented in `README.md`.
 - Use `log`/`fern` for application logging; do not replace it with ad hoc
   output in normal code paths.
+- Preserve the 12-button controller mapping, skin and background cycling,
+  keyboard shortcuts (`j`/`k`, `h`/`l`, `b`, Escape), native physical-pixel
+  image dimensions, and XML-defined coordinates.
+- Keep blocking `rusb2snes::SyncClient` operations on the USB polling worker,
+  and account for worker replacement and stalled-worker behavior.
 - Do not edit files under `target/` or committed build/package outputs unless
   the task explicitly requires it.
 - Do not undo unrelated worktree changes.
-
-## Migration rules
-
-For ggez-to-GPUI implementation or review, first read
-`docs/migrations/ggez-to-gpui.md` and
-`.github/skills/ggez-to-gpui/SKILL.md`.
-
-- Treat the migration as a framework replacement, not a UX redesign.
-- Preserve the 12-button mapping, skin and background cycling, keyboard
-  shortcuts (`j`/`k`, `h`/`l`, `b`, Esc), native image dimensions in physical
-  pixels, and XML-defined coordinates.
-- Keep blocking `rusb2snes::SyncClient` operations outside GPUI event handlers
-  and render methods.
-- Do not change packaging or release behavior until the relevant migration
-  gate is complete.
-- Update the migration checklist when implementation or verification makes a
-  checklist item complete, linking a commit or PR when available.
 
 ## Validation
 
@@ -69,12 +62,6 @@ cargo fmt --all
 cargo test
 cargo check --all-targets
 cargo clippy --all-targets --all-features -- -D warnings
-```
-
-For the macOS GPUI prototype:
-
-```sh
-cargo build --example macos_gpui_prototype --features gpui-prototype
 ```
 
 The repository pre-commit configuration also checks formatting, TOML, Markdown,
