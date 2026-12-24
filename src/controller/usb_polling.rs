@@ -19,6 +19,7 @@ pub enum ConnectionStatus {
     NoEndpoint,
     NoDevice,
     Connected,
+    ReadFailed,
     NotResponding,
     PollingStopped,
 }
@@ -30,6 +31,7 @@ impl ConnectionStatus {
             Self::NoEndpoint => Some("Not connected to usb2snes websocket"),
             Self::NoDevice => Some("No usb2snes device attached"),
             Self::Connected => None,
+            Self::ReadFailed => Some("Unable to read controller memory; check device and layout"),
             Self::NotResponding => Some("usb2snes is not responding"),
             Self::PollingStopped => Some("USB polling stopped unexpectedly"),
         }
@@ -76,7 +78,7 @@ impl UsbClient for RusbClient {
             log::warn!("Failed to attach to usb2snes device: {}", error);
             ConnectionStatus::NoDevice
         })?;
-        log::info!("Attached to {}", device);
+        log::debug!("Attached to {}", device);
         self.client = Some(client);
         Ok(())
     }
@@ -132,30 +134,26 @@ impl Worker {
                 let mut connected = false;
                 loop {
                     lock(&worker_shared).busy_since = Some(Instant::now());
-                    let (buttons, status, delay) = if connected {
-                        match client.poll(addresses) {
-                            Ok(buttons) => (buttons, ConnectionStatus::Connected, poll_delay),
+                    let connection = if connected { Ok(()) } else { client.connect() };
+                    let (buttons, status, delay) = match connection {
+                        Ok(()) => match client.poll(addresses) {
+                            Ok(buttons) => {
+                                if !connected {
+                                    log::info!("Connected to usb2snes device");
+                                }
+                                connected = true;
+                                (buttons, ConnectionStatus::Connected, poll_delay)
+                            }
                             Err(()) => {
                                 connected = false;
                                 (
                                     ButtonState::default(),
-                                    ConnectionStatus::NoEndpoint,
+                                    ConnectionStatus::ReadFailed,
                                     retry_delay,
                                 )
                             }
-                        }
-                    } else {
-                        match client.connect() {
-                            Ok(()) => {
-                                connected = true;
-                                (
-                                    ButtonState::default(),
-                                    ConnectionStatus::Connected,
-                                    Duration::ZERO,
-                                )
-                            }
-                            Err(status) => (ButtonState::default(), status, retry_delay),
-                        }
+                        },
+                        Err(status) => (ButtonState::default(), status, retry_delay),
                     };
                     *lock(&worker_shared) = Shared {
                         snapshot: PollSnapshot { buttons, status },
@@ -375,6 +373,63 @@ mod tests {
     }
 
     #[test]
+    fn failed_first_read_is_reported_as_read_failure_and_can_recover() {
+        struct ReadClient {
+            release: Option<mpsc::Receiver<()>>,
+            started: mpsc::Sender<()>,
+            healthy: Arc<AtomicUsize>,
+        }
+        impl UsbClient for ReadClient {
+            fn connect(&mut self) -> Result<(), ConnectionStatus> {
+                Ok(())
+            }
+
+            fn poll(&mut self, _: ControllerAddresses) -> Result<ButtonState, ()> {
+                if let Some(release) = self.release.take() {
+                    self.started.send(()).unwrap();
+                    release.recv_timeout(Duration::from_secs(2)).unwrap();
+                }
+                if self.healthy.load(Ordering::SeqCst) == 1 {
+                    Ok(ButtonState::from_le_bytes([0x80, 0]))
+                } else {
+                    Err(())
+                }
+            }
+        }
+
+        let (release, receiver) = mpsc::channel();
+        let (started, ready) = mpsc::channel();
+        let healthy = Arc::new(AtomicUsize::new(0));
+        let mut polling = UsbPolling::start_with_client(
+            ReadClient {
+                release: Some(receiver),
+                started,
+                healthy: Arc::clone(&healthy),
+            },
+            ControllerAddresses {
+                address_low: 0,
+                address_high: 1,
+            },
+            Duration::from_millis(10),
+            Duration::from_millis(10),
+        )
+        .unwrap();
+        ready.recv_timeout(Duration::from_secs(1)).unwrap();
+        assert_eq!(polling.snapshot().status, ConnectionStatus::Connecting);
+        release.send(()).unwrap();
+        wait_for(&mut polling, |state| {
+            state.status == ConnectionStatus::ReadFailed
+        });
+        assert_eq!(polling.snapshot().buttons.iter().next(), None);
+
+        healthy.store(1, Ordering::SeqCst);
+        wait_for(&mut polling, |state| {
+            state.status == ConnectionStatus::Connected
+                && state.buttons.iter().next() == Some(Pressed::A)
+        });
+    }
+
+    #[test]
     fn blocked_connection_does_not_block_status_access() {
         struct BlockingClient {
             release: mpsc::Receiver<()>,
@@ -511,6 +566,58 @@ mod tests {
             polling.snapshot().status.message(),
             Some("No usb2snes device attached")
         );
+        drop(polling);
+        server.join().unwrap();
+    }
+
+    #[test]
+    fn device_protocol_error_is_reported_as_read_failure() {
+        use std::net::TcpListener;
+        use tungstenite::protocol::{frame::coding::CloseCode, CloseFrame};
+        use tungstenite::{accept, Message};
+
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let server = thread::spawn(move || {
+            let (stream, _) = listener.accept().unwrap();
+            stream
+                .set_read_timeout(Some(Duration::from_secs(2)))
+                .unwrap();
+            let mut socket = accept(stream).unwrap();
+            socket.read().unwrap(); // Name
+            socket.read().unwrap(); // DeviceList
+            socket
+                .send(Message::text(r#"{"Results":["RetroArch Localhost"]}"#))
+                .unwrap();
+            socket.read().unwrap(); // Attach
+            socket.read().unwrap(); // GetAddress
+            socket
+                .send(Message::Close(Some(CloseFrame {
+                    code: CloseCode::Normal,
+                    reason: "Error in device protocol".into(),
+                })))
+                .unwrap();
+        });
+        let mut polling = UsbPolling::start_with_client(
+            RusbClient {
+                endpoint: USB2SnesEndpoint {
+                    address: "127.0.0.1".into(),
+                    port,
+                },
+                client: None,
+            },
+            ControllerAddresses {
+                address_low: 0xf90718,
+                address_high: 0xf90719,
+            },
+            Duration::from_secs(10),
+            Duration::from_millis(10),
+        )
+        .unwrap();
+        wait_for(&mut polling, |state| {
+            state.status == ConnectionStatus::ReadFailed
+        });
+        assert_eq!(polling.snapshot().buttons.iter().next(), None);
         drop(polling);
         server.join().unwrap();
     }

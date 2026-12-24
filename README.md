@@ -176,6 +176,8 @@ error is written to `SnITCH.log` in the default location above.
 
 SnITCH displays a connection status when the usb2snes service is unavailable,
 stops responding, or has no usb2snes device attached, and retries automatically.
+If controller memory cannot be read, check the device and selected layout; an
+attachment alone does not guarantee that the layout's addresses are supported.
 
 ## Keyboard shortcurts (aka. Your introduction to vim motions... :D)
 
@@ -234,7 +236,9 @@ Please tell me games that also work so I can add them to the list or if you figu
 
 Will not work with Super FX and SA-1 games. (Star Fox, Yoshi's Island...).
 
-Super Metroid Hacks: if no inputs are showing on the display with the Default layout, try with the "Super Metroid Emu" layout
+For Super Metroid on an emulator, try the "Super Metroid Emu" layout, including
+for hacks. Add it to your controller config if it is missing (see the example
+file below), then select it with `j` or `k`.
 
 ### Controller config file
 
