@@ -103,6 +103,26 @@ struct GpuiViewer {
     focus_handle: FocusHandle,
 }
 
+#[derive(Debug, PartialEq)]
+enum ViewerAction {
+    NextLayout,
+    PreviousLayout,
+    NextBackground,
+    PreviousSkin,
+    NextSkin,
+}
+
+fn viewer_action(key: &str) -> Option<ViewerAction> {
+    match key {
+        "j" => Some(ViewerAction::NextLayout),
+        "k" => Some(ViewerAction::PreviousLayout),
+        "b" => Some(ViewerAction::NextBackground),
+        "h" => Some(ViewerAction::PreviousSkin),
+        "l" => Some(ViewerAction::NextSkin),
+        _ => None,
+    }
+}
+
 impl GpuiViewer {
     fn new(state: ViewerState, cx: &mut Context<Self>) -> Self {
         Self {
@@ -112,8 +132,11 @@ impl GpuiViewer {
     }
 
     fn handle_key_up(&mut self, event: &KeyUpEvent, window: &mut Window, cx: &mut Context<Self>) {
-        match event.keystroke.key.as_str() {
-            "j" => {
+        let Some(action) = viewer_action(event.keystroke.key.as_str()) else {
+            return;
+        };
+        match action {
+            ViewerAction::NextLayout => {
                 self.state.controller.get_next_layout();
                 if let Err(error) = self
                     .state
@@ -121,9 +144,10 @@ impl GpuiViewer {
                     .set_addresses(self.state.controller.current_addresses)
                 {
                     self.state.error_message = Some(error.to_string());
+                    log::error!("{}", error);
                 }
             }
-            "k" => {
+            ViewerAction::PreviousLayout => {
                 self.state.controller.get_prev_layout();
                 if let Err(error) = self
                     .state
@@ -131,41 +155,46 @@ impl GpuiViewer {
                     .set_addresses(self.state.controller.current_addresses)
                 {
                     self.state.error_message = Some(error.to_string());
+                    log::error!("{}", error);
                 }
             }
-            "b" => {
+            ViewerAction::NextBackground => {
                 if let Err(error) = self.state.change_skin(|skin, config| {
                     config.skin_background = Some(skin.current_skin.get_next_background()?);
                     *skin = SkinData::new(config)?;
                     Ok(())
                 }) {
-                    self.state.error_message =
-                        Some(format!("Error changing background: {}", error));
+                    let message = format!("Error changing background: {}", error);
+                    self.state.error_message = Some(message.clone());
+                    log::error!("{}", message);
                 } else {
                     self.resize_for_skin(window);
                 }
             }
-            "h" => {
+            ViewerAction::PreviousSkin => {
                 if let Err(error) = self
                     .state
                     .change_skin(|skin, config| skin.get_previous_skin(config))
                 {
-                    self.state.error_message = Some(format!("Error changing skin: {}", error));
+                    let message = format!("Error changing skin: {}", error);
+                    self.state.error_message = Some(message.clone());
+                    log::error!("{}", message);
                 } else {
                     self.resize_for_skin(window);
                 }
             }
-            "l" => {
+            ViewerAction::NextSkin => {
                 if let Err(error) = self
                     .state
                     .change_skin(|skin, config| skin.get_next_skin(config))
                 {
-                    self.state.error_message = Some(format!("Error changing skin: {}", error));
+                    let message = format!("Error changing skin: {}", error);
+                    self.state.error_message = Some(message.clone());
+                    log::error!("{}", message);
                 } else {
                     self.resize_for_skin(window);
                 }
             }
-            _ => return,
         }
         cx.notify();
     }
@@ -293,4 +322,19 @@ pub fn run(config: AppConfig) -> Result<(), Box<dyn Error>> {
             cx.activate(true);
         });
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{viewer_action, ViewerAction};
+
+    #[test]
+    fn maps_gpui_shortcuts_to_viewer_actions() {
+        assert_eq!(viewer_action("j"), Some(ViewerAction::NextLayout));
+        assert_eq!(viewer_action("k"), Some(ViewerAction::PreviousLayout));
+        assert_eq!(viewer_action("b"), Some(ViewerAction::NextBackground));
+        assert_eq!(viewer_action("h"), Some(ViewerAction::PreviousSkin));
+        assert_eq!(viewer_action("l"), Some(ViewerAction::NextSkin));
+        assert_eq!(viewer_action("x"), None);
+    }
 }

@@ -163,6 +163,11 @@ cycling, resizing, and visible error states remain unverified. GNOME blocked
 keyboard injection pending its remote-control approval, and the user was
 unavailable to grant it.
 
+Keyboard action mapping is centralized in `src/gpui_viewer.rs` and covered by a
+focused GPUI-feature test. Action failures are also routed through the existing
+`log`/`fern` logging path. Live keyboard, overlay, resize, and error rendering
+verification remains pending.
+
 ### 4. Keep USB polling off the UI thread
 
 - [x] Check `rusb2snes::SyncClient` thread-safety and choose a worker/channel
