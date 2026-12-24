@@ -1,6 +1,7 @@
 mod background;
 mod button;
 mod button_map;
+pub mod gpui_assets;
 pub mod skin;
 
 use quick_xml::events::BytesStart;
@@ -107,7 +108,9 @@ fn buttons_map_to_array(
 
 #[cfg(test)]
 mod tests {
+    use crate::skins::button::Button;
     use crate::skins::skin::SkinData;
+    use quick_xml::events::BytesStart;
 
     use super::*;
     use std::{collections::BTreeMap, path::PathBuf};
@@ -156,5 +159,60 @@ mod tests {
             .expect("should return a vector of valid skin names");
         let expected_skins = ["valid1".to_string(), "valid2".to_string()].to_vec();
         assert_eq!(valid_skins, expected_skins);
+    }
+
+    #[test]
+    fn button_descriptor_preserves_coordinates_and_native_dimensions() {
+        let test_dir =
+            std::env::temp_dir().join(format!("snitch-button-descriptor-{}", std::process::id()));
+        std::fs::create_dir_all(&test_dir).expect("should create test directory");
+        let image_path = test_dir.join("button.png");
+        image::RgbImage::from_pixel(7, 5, image::Rgb([255, 255, 255]))
+            .save(&image_path)
+            .expect("should write test image");
+
+        let mut button = BytesStart::new("button");
+        button.push_attribute(("name", "a"));
+        button.push_attribute(("image", "button.png"));
+        button.push_attribute(("x", "982"));
+        button.push_attribute(("y", "272"));
+
+        let descriptor = Button::new(button, &test_dir).expect("should parse button descriptor");
+        assert_eq!(descriptor.name, Pressed::A);
+        assert_eq!(descriptor.x, 982.0);
+        assert_eq!(descriptor.y, 272.0);
+        assert_eq!(descriptor.width, 7);
+        assert_eq!(descriptor.height, 5);
+        assert_eq!(descriptor.image_path, image_path);
+
+        std::fs::remove_dir_all(test_dir).expect("should clean test directory");
+    }
+
+    #[test]
+    fn button_descriptor_rejects_missing_asset_and_unknown_name() {
+        let test_dir =
+            std::env::temp_dir().join(format!("snitch-button-errors-{}", std::process::id()));
+        std::fs::create_dir_all(&test_dir).expect("should create test directory");
+
+        let mut missing = BytesStart::new("button");
+        missing.push_attribute(("name", "a"));
+        missing.push_attribute(("image", "missing.png"));
+        missing.push_attribute(("x", "0"));
+        missing.push_attribute(("y", "0"));
+        assert!(Button::new(missing, &test_dir).is_err());
+
+        let image_path = test_dir.join("button.png");
+        image::RgbImage::from_pixel(1, 1, image::Rgb([255, 255, 255]))
+            .save(&image_path)
+            .expect("should write test image");
+
+        let mut unknown = BytesStart::new("button");
+        unknown.push_attribute(("name", "turbo"));
+        unknown.push_attribute(("image", "button.png"));
+        unknown.push_attribute(("x", "0"));
+        unknown.push_attribute(("y", "0"));
+        assert!(Button::new(unknown, &test_dir).is_err());
+
+        std::fs::remove_dir_all(test_dir).expect("should clean test directory");
     }
 }

@@ -2,7 +2,7 @@ use crate::controller::buttons_iter::ButtonsIter;
 
 /// A `u16` backed bitfield representing a controller state according to the SNES joypad register
 /// layout.
-#[derive(Debug, Copy, Clone, Default)]
+#[derive(Debug, Copy, Clone, Default, PartialEq, Eq)]
 #[repr(transparent)]
 pub struct ButtonState(u16);
 

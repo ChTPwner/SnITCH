@@ -1,4 +1,6 @@
 fix: true
+ignores:
+  - "target/**"
 globs:
   - "**.md"
 config:

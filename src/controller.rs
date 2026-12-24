@@ -3,6 +3,7 @@ pub mod buttons_iter;
 pub mod controller_addresses;
 pub mod controller_impl;
 pub mod pressed;
+pub mod usb_polling;
 
 #[cfg(test)]
 mod tests {
@@ -25,6 +26,41 @@ mod tests {
 
         let mut no_buttons_iter = ButtonState::from_le_bytes([0x00, 0x00]).iter();
         assert_eq!(None, no_buttons_iter.next());
+    }
+
+    #[test]
+    fn unreadable_layouts_are_skipped_or_rejected_when_selected() {
+        let path = std::env::temp_dir().join(format!(
+            "snitch-layouts-{}-{}.json",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        std::fs::write(
+            &path,
+            r#"{"layouts": {
+                "Good": {"address_low": "100", "address_high": "1FE"},
+                "Same": {"address_low": "100", "address_high": "100"},
+                "Far": {"address_low": "1FF", "address_high": "100"}
+            }}"#,
+        )
+        .unwrap();
+        let mut config = ControllerConfig {
+            input_config_path: path.clone(),
+            layout: String::from("Good"),
+        };
+
+        let data = ControllerData::new(&config).unwrap();
+        assert_eq!(data.available_layouts, ["Good"]);
+        for layout in ["Same", "Far"] {
+            config.layout = layout.to_string();
+            let error = ControllerData::new(&config).unwrap_err().to_string();
+            assert!(error.contains("bytes apart"));
+        }
+
+        std::fs::remove_file(path).unwrap();
     }
 
     #[test]

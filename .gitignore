@@ -23,8 +23,6 @@ dist/arch/.SRCINFO
 # Added by cargo
 
 /target
-cargo.lock
-Cargo.lock
 
 dist/aur/SnITCH-linux-amd64
 .DS_Store

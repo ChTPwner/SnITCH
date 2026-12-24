@@ -14,10 +14,22 @@ serde = { version = "^1.0", features = ["derive"] }
 serde_json = "^1.0"
 quick-xml = { version = "^0.42", features = ["overlapped-lists", "serialize"] }
 dirs = "^7"
-ggez = "^0.10"
+image = "^0.25"
 rusb2snes = "^0.3.2"
+gpui = { version = "=0.3.0", default-features = false }
+gpui_platform = { version = "=0.3.0", default-features = false, features = [
+  "font-kit",
+  "wayland",
+  "x11",
+] }
 
 log = "0.4"
 fern = "0.7"
 chrono = "0.4"
 toml = "^1.2.3+spec-1.1.0"
+
+[dev-dependencies]
+tungstenite = "^0.28"
+
+[features]
+gpui-prototype = []

@@ -8,7 +8,7 @@
   <description>
     <p>
       SnITCH displays your Super Nintendo controller inputs in real-time by reading console memory directly.
-      Built in Rust with ggez, it supports RetroSpy-compatible controller skins and works with QUsb2snes / SNI.
+      Built in Rust with GPUI, it supports RetroSpy-compatible controller skins and works with QUsb2snes / SNI.
     </p>
   </description>
   <launchable type="desktop-id">io.github.ChTPwner.SnITCH.desktop</launchable>

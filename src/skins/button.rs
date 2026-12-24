@@ -1,35 +1,36 @@
 use crate::controller::pressed::Pressed;
 use crate::skins::parse_attributes;
 
-use ggez::{
-    graphics::{Image, Rect},
-    Context,
-};
-
 use quick_xml::events::BytesStart;
-use std::{error::Error, path::Path, path::MAIN_SEPARATOR_STR};
+use std::{error::Error, path::Path};
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct Button {
     pub name: Pressed,
-    pub image: Image,
-    pub rect: Rect,
+    pub image_path: std::path::PathBuf,
+    pub x: f32,
+    pub y: f32,
+    pub width: u32,
+    pub height: u32,
 }
 
 impl Button {
-    pub fn new(t: BytesStart, skin_dir: &str, ctx: &mut Context) -> Result<Self, Box<dyn Error>> {
+    pub fn new(t: BytesStart, skin_dir: &Path) -> Result<Self, Box<dyn Error>> {
         let attributes = parse_attributes(t)?;
         let x = attributes.get("x").ok_or("missing x")?.parse::<f32>()?;
         let y = attributes.get("y").ok_or("missing y")?.parse::<f32>()?;
         let image_rel = attributes.get("image").ok_or("missing image")?;
-        let image_path = Path::new(MAIN_SEPARATOR_STR).join(skin_dir).join(image_rel);
+        let image_path = skin_dir.join(image_rel);
+        let (width, height) = image::image_dimensions(&image_path).map_err(|error| {
+            format!(
+                "Failed to load button '{}': {}",
+                image_path.display(),
+                error
+            )
+        })?;
 
-        let image = Image::from_path(ctx, image_path)?;
-        // let image_info = ImageInfo::from_file_path(&image_path)?;
-        let width = image.width() as f32;
-        let height = image.height() as f32;
-
-        let name = match attributes["name"].as_str() {
+        let name = attributes.get("name").ok_or("missing button name")?;
+        let name = match name.as_str() {
             "a" => Pressed::A,
             "b" => Pressed::B,
             "x" => Pressed::X,
@@ -42,13 +43,16 @@ impl Button {
             "down" => Pressed::Down,
             "left" => Pressed::Left,
             "right" => Pressed::Right,
-            _ => panic!(),
+            name => return Err(format!("Unknown button name: {}", name).into()),
         };
 
         Ok(Self {
             name,
-            image,
-            rect: Rect::new(x, y, width, height),
+            image_path,
+            x,
+            y,
+            width,
+            height,
         })
     }
 }
