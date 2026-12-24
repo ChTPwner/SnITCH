@@ -4,6 +4,7 @@ use crate::controller::controller_impl::ControllerData;
 use crate::controller::pressed::Pressed;
 use crate::controller::usb_polling::{ConnectionStatus, UsbPolling};
 use crate::skins::skin::{Skin, SkinData};
+use crate::APP_NAME;
 
 use ggez::{
     conf, event,
@@ -13,8 +14,6 @@ use ggez::{
 };
 use std::{collections::BTreeMap, error::Error, path::Path};
 // use winit::keyboard::{Key, NamedKey};
-
-pub const APP_NAME: &str = "SnITCH";
 
 struct SkinImages {
     background: Image,

@@ -6,7 +6,7 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 
 use crate::controller::controller_impl::ControllerConfig;
-use crate::input_viewer::APP_NAME;
+use crate::APP_NAME;
 
 #[derive(Deserialize, Serialize, Debug, Clone)]
 pub struct AppConfig {

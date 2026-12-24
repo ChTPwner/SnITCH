@@ -138,7 +138,7 @@ this pin and the USB worker; those new checks await a CI run.
 
 ### 3. Add GPUI rendering and interactions
 
-- [ ] Create the GPUI application/window and root view.
+- [x] Create the GPUI application/window and root view.
 - [ ] Render the selected background and all 12 button overlays at their
   existing XML-defined coordinates and image-native sizes.
 - [ ] Preserve window dimensions, resizing behavior, title/layout updates,
@@ -146,13 +146,28 @@ this pin and the USB worker; those new checks await a CI run.
 - [ ] Bind `j`/`k` for layouts, `h`/`l` for skins, and `b` for backgrounds;
   verify wraparound and state updates.
 
+The GPUI viewer is available with `cargo run --features gpui-prototype`. It
+uses the existing configuration and USB polling worker while the default build
+continues to use ggez pending full startup and release-channel migration. The
+feature-gated viewer renders the framework-neutral skin descriptors through
+GPUI image handles and refreshes button/connection state independently of USB
+operations.
+
+**Linux smoke test (2026-12-24):** The GPUI binary opened with the configured
+`Super Metroid Emu` layout and rendered the configured 320x120 skin background.
+The USB worker attached to the connected SD2SNES through qUsb2snes. The window
+and connection smoke test passed, but active button overlays, keyboard-driven
+cycling, resizing, and visible error states remain unverified. GNOME blocked
+keyboard injection pending its remote-control approval, and the user was
+unavailable to grant it.
+
 ### 4. Keep USB polling off the UI thread
 
 - [x] Check `rusb2snes::SyncClient` thread-safety and choose a worker/channel
   design that respects its constraints.
-- [ ] Keep connection, attach, polling, and reconnect operations out of GPUI
+- [x] Keep connection, attach, polling, and reconnect operations out of GPUI
   event handlers and rendering.
-- [ ] Keep the USB client owned by the polling worker; send it layout changes
+- [x] Keep the USB client owned by the polling worker; send it layout changes
   and publish button/connection/error state back to the UI.
 - [ ] Preserve current connect, attach, disconnect, reconnect, and error-display behavior.
 - [ ] Verify the UI remains responsive while the endpoint is unavailable or slow.
@@ -162,10 +177,11 @@ require mutable access and can block. The current worker's `Send` bound and
 thread spawn compile with `RusbClient` containing `Option<SyncClient>`, verifying
 that it can be transferred to the worker on the tested target. The worker
 creates and exclusively owns the connected client, receives layout changes
-through a channel, and publishes snapshots behind a mutex. The ggez viewer
-reads those snapshots without performing USB operations itself. Tests cover
-an empty device list, a blocked connection, layout changes, and reconnection;
-visual verification and GPUI integration remain outstanding.
+through a channel, and publishes snapshots behind a mutex. Both viewers read
+those snapshots without performing USB operations themselves. Tests cover an
+empty device list, a blocked connection, layout changes, and reconnection; the
+GPUI build and real qUsb2snes attach are now verified, while visual state
+verification remains outstanding.
 
 ### 5. Switch application startup and remove ggez
 
