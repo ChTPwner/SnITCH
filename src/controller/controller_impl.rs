@@ -35,7 +35,36 @@ impl ControllerData {
             )
         })?;
 
-        let available_addresses: ControllerLayouts = serde_json::from_str(&config_data)?;
+        let mut available_addresses: ControllerLayouts = serde_json::from_str(&config_data)?;
+
+        let current_addresses =
+            *available_addresses
+                .layouts
+                .get(&config.layout)
+                .ok_or_else(|| {
+                    format!(
+                        "Layout '{}' not found in '{}'",
+                        config.layout,
+                        config.input_config_path.display()
+                    )
+                })?;
+        if !current_addresses.is_readable() {
+            return Err(format!(
+                "Layout '{}': address_low and address_high must be 1 to 254 bytes apart",
+                config.layout
+            )
+            .into());
+        }
+        available_addresses.layouts.retain(|name, addresses| {
+            let readable = addresses.is_readable();
+            if !readable {
+                log::warn!(
+                    "Skipping layout '{}': address_low and address_high must be 1 to 254 bytes apart",
+                    name
+                );
+            }
+            readable
+        });
 
         let mut available_layouts: Vec<String> =
             available_addresses.layouts.keys().cloned().collect();
@@ -45,8 +74,6 @@ impl ControllerData {
             .iter()
             .position(|n| n == &config.layout)
             .ok_or("Layout index not found")?;
-
-        let current_addresses = available_addresses.layouts[&config.layout];
 
         Ok(ControllerData {
             layout_name: config.layout.clone(),

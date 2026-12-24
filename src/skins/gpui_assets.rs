@@ -1,42 +1,18 @@
-use gpui::{Image, ImageFormat};
-use image::GenericImageView;
+use gpui::RenderImage;
+use image::Frame;
 use std::{error::Error, path::Path, sync::Arc};
 
-fn gpui_format(path: &Path) -> Result<ImageFormat, Box<dyn Error>> {
-    match path
-        .extension()
-        .and_then(|extension| extension.to_str())
-        .map(str::to_ascii_lowercase)
-        .as_deref()
-    {
-        Some("png") => Ok(ImageFormat::Png),
-        Some("jpg" | "jpeg") => Ok(ImageFormat::Jpeg),
-        Some("webp") => Ok(ImageFormat::Webp),
-        Some("gif") => Ok(ImageFormat::Gif),
-        Some("bmp") => Ok(ImageFormat::Bmp),
-        Some("tif" | "tiff") => Ok(ImageFormat::Tiff),
-        Some("ico") => Ok(ImageFormat::Ico),
-        Some("pbm" | "ppm" | "pgm") => Ok(ImageFormat::Pnm),
-        Some(extension) => Err(format!(
-            "Unsupported skin image format '.{}' in '{}'",
-            extension,
-            path.display()
-        )
-        .into()),
-        None => Err(format!("Skin image has no file extension: '{}'", path.display()).into()),
-    }
-}
-
+/// Decodes a skin image once, up front, so a button is drawable on its first press.
 pub fn load_gpui_image(
     path: &Path,
     expected_dimensions: (u32, u32),
-) -> Result<Arc<Image>, Box<dyn Error>> {
+) -> Result<Arc<RenderImage>, Box<dyn Error>> {
     let bytes = std::fs::read(path)
         .map_err(|error| format!("Failed to read image '{}': {}", path.display(), error))?;
-    let format = gpui_format(path)?;
-    let decoded = image::load_from_memory(&bytes)
-        .map_err(|error| format!("Failed to decode image '{}': {}", path.display(), error))?;
-    let (width, height) = decoded.dimensions();
+    let mut pixels = image::load_from_memory(&bytes)
+        .map_err(|error| format!("Failed to decode image '{}': {}", path.display(), error))?
+        .into_rgba8();
+    let (width, height) = pixels.dimensions();
     if (width, height) != expected_dimensions {
         return Err(format!(
             "Image dimensions changed while loading '{}': expected {}x{}, found {}x{}",
@@ -48,13 +24,16 @@ pub fn load_gpui_image(
         )
         .into());
     }
-    Ok(Arc::new(Image::from_bytes(format, bytes)))
+    // GPUI expects BGRA.
+    for pixel in pixels.as_chunks_mut::<4>().0 {
+        pixel.swap(0, 2);
+    }
+    Ok(Arc::new(RenderImage::new(vec![Frame::new(pixels)])))
 }
 
 #[cfg(test)]
 mod tests {
     use super::load_gpui_image;
-    use gpui::ImageFormat;
     use std::time::{SystemTime, UNIX_EPOCH};
 
     fn temp_dir(name: &str) -> std::path::PathBuf {
@@ -79,8 +58,9 @@ mod tests {
             .unwrap();
 
         let image = load_gpui_image(&path, (7, 5)).unwrap();
-        assert_eq!(image.format, ImageFormat::Png);
-        assert_eq!(image.bytes, std::fs::read(&path).unwrap());
+        assert_eq!(image.size(0).width.0, 7);
+        assert_eq!(image.size(0).height.0, 5);
+        assert_eq!(image.as_bytes(0).unwrap()[..4], [3, 2, 1, 4]);
 
         std::fs::remove_dir_all(dir).unwrap();
     }

@@ -1,12 +1,17 @@
 use crate::controller::button_state::ButtonState;
 use crate::controller::controller_addresses::ControllerAddresses;
 use rusb2snes::{SyncClient, USB2SnesEndpoint};
-use std::sync::{mpsc, Arc, Mutex};
+use std::sync::{mpsc, Arc, Mutex, MutexGuard};
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 const RETRY_DELAY: Duration = Duration::from_secs(1);
 const POLL_DELAY: Duration = Duration::from_millis(16);
+const STALL_TIMEOUT: Duration = Duration::from_secs(5);
+/// `rusb2snes` sets no socket timeouts, so a stuck worker cannot be interrupted, only replaced.
+/// Once this many are stuck, replacements slow down to limit how fast threads pile up.
+const MAX_STALLED_WORKERS: usize = 4;
+const SLOW_RETRY_FACTOR: u32 = 12;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ConnectionStatus {
@@ -14,6 +19,7 @@ pub enum ConnectionStatus {
     NoEndpoint,
     NoDevice,
     Connected,
+    NotResponding,
     PollingStopped,
 }
 
@@ -24,6 +30,7 @@ impl ConnectionStatus {
             Self::NoEndpoint => Some("Not connected to usb2snes websocket"),
             Self::NoDevice => Some("No usb2snes device attached"),
             Self::Connected => None,
+            Self::NotResponding => Some("usb2snes is not responding"),
             Self::PollingStopped => Some("USB polling stopped unexpectedly"),
         }
     }
@@ -87,45 +94,44 @@ impl UsbClient for RusbClient {
     }
 }
 
-pub struct UsbPolling {
-    commands: mpsc::Sender<Command>,
-    snapshot: Arc<Mutex<PollSnapshot>>,
-    worker: thread::JoinHandle<()>,
+struct Shared {
+    snapshot: PollSnapshot,
+    busy_since: Option<Instant>,
 }
 
-impl UsbPolling {
-    pub fn start(
-        endpoint: USB2SnesEndpoint,
-        addresses: ControllerAddresses,
-    ) -> std::io::Result<Self> {
-        Self::start_with_client(
-            RusbClient {
-                endpoint,
-                client: None,
-            },
-            addresses,
-            RETRY_DELAY,
-            POLL_DELAY,
-        )
-    }
+fn lock(shared: &Mutex<Shared>) -> MutexGuard<'_, Shared> {
+    shared.lock().expect("USB snapshot lock poisoned")
+}
 
-    fn start_with_client(
+struct Worker {
+    commands: mpsc::Sender<Command>,
+    shared: Arc<Mutex<Shared>>,
+    thread: thread::JoinHandle<()>,
+}
+
+impl Worker {
+    fn spawn(
         mut client: impl UsbClient + Send + 'static,
         mut addresses: ControllerAddresses,
+        status: ConnectionStatus,
         retry_delay: Duration,
         poll_delay: Duration,
     ) -> std::io::Result<Self> {
         let (commands, receiver) = mpsc::channel();
-        let snapshot = Arc::new(Mutex::new(PollSnapshot {
-            buttons: ButtonState::default(),
-            status: ConnectionStatus::Connecting,
+        let shared = Arc::new(Mutex::new(Shared {
+            snapshot: PollSnapshot {
+                buttons: ButtonState::default(),
+                status,
+            },
+            busy_since: None,
         }));
-        let worker_snapshot = Arc::clone(&snapshot);
-        let worker = thread::Builder::new()
+        let worker_shared = Arc::clone(&shared);
+        let thread = thread::Builder::new()
             .name("usb-polling".into())
             .spawn(move || {
                 let mut connected = false;
                 loop {
+                    lock(&worker_shared).busy_since = Some(Instant::now());
                     let (buttons, status, delay) = if connected {
                         match client.poll(addresses) {
                             Ok(buttons) => (buttons, ConnectionStatus::Connected, poll_delay),
@@ -151,15 +157,14 @@ impl UsbPolling {
                             Err(status) => (ButtonState::default(), status, retry_delay),
                         }
                     };
-                    *worker_snapshot.lock().expect("USB snapshot lock poisoned") =
-                        PollSnapshot { buttons, status };
+                    *lock(&worker_shared) = Shared {
+                        snapshot: PollSnapshot { buttons, status },
+                        busy_since: None,
+                    };
                     match receiver.recv_timeout(delay) {
                         Ok(Command::SetAddresses(new_addresses)) => {
                             addresses = new_addresses;
-                            worker_snapshot
-                                .lock()
-                                .expect("USB snapshot lock poisoned")
-                                .buttons = ButtonState::default();
+                            lock(&worker_shared).snapshot.buttons = ButtonState::default();
                         }
                         Ok(Command::Stop) | Err(mpsc::RecvTimeoutError::Disconnected) => break,
                         Err(mpsc::RecvTimeoutError::Timeout) => {}
@@ -168,31 +173,108 @@ impl UsbPolling {
             })?;
         Ok(Self {
             commands,
-            snapshot,
-            worker,
+            shared,
+            thread,
+        })
+    }
+}
+
+type SpawnWorker = Box<dyn FnMut(ControllerAddresses, ConnectionStatus) -> std::io::Result<Worker>>;
+
+pub struct UsbPolling {
+    worker: Worker,
+    spawn_worker: SpawnWorker,
+    addresses: ControllerAddresses,
+    stall_timeout: Duration,
+    stalled: Vec<thread::JoinHandle<()>>,
+}
+
+impl UsbPolling {
+    pub fn start(
+        endpoint: USB2SnesEndpoint,
+        addresses: ControllerAddresses,
+    ) -> std::io::Result<Self> {
+        Self::start_with(
+            move || RusbClient {
+                endpoint: endpoint.clone(),
+                client: None,
+            },
+            addresses,
+            RETRY_DELAY,
+            POLL_DELAY,
+            STALL_TIMEOUT,
+        )
+    }
+
+    fn start_with<C: UsbClient + Send + 'static>(
+        mut new_client: impl FnMut() -> C + 'static,
+        addresses: ControllerAddresses,
+        retry_delay: Duration,
+        poll_delay: Duration,
+        stall_timeout: Duration,
+    ) -> std::io::Result<Self> {
+        let mut spawn_worker: SpawnWorker = Box::new(move |addresses, status| {
+            Worker::spawn(new_client(), addresses, status, retry_delay, poll_delay)
+        });
+        Ok(Self {
+            worker: spawn_worker(addresses, ConnectionStatus::Connecting)?,
+            spawn_worker,
+            addresses,
+            stall_timeout,
+            stalled: Vec::new(),
         })
     }
 
-    pub fn set_addresses(&self, addresses: ControllerAddresses) -> Result<(), &'static str> {
-        self.commands
+    pub fn set_addresses(&mut self, addresses: ControllerAddresses) -> Result<(), &'static str> {
+        self.addresses = addresses;
+        self.worker
+            .commands
             .send(Command::SetAddresses(addresses))
             .map_err(|_| "USB polling stopped unexpectedly")
     }
 
-    pub fn snapshot(&self) -> PollSnapshot {
-        if self.worker.is_finished() {
+    pub fn snapshot(&mut self) -> PollSnapshot {
+        if self.worker.thread.is_finished() {
             return PollSnapshot {
                 buttons: ButtonState::default(),
                 status: ConnectionStatus::PollingStopped,
             };
         }
-        *self.snapshot.lock().expect("USB snapshot lock poisoned")
+        let (snapshot, busy_for) = {
+            let shared = lock(&self.worker.shared);
+            let busy_for = shared.busy_since.map(|since| since.elapsed());
+            (shared.snapshot, busy_for)
+        };
+        let Some(busy_for) = busy_for.filter(|busy_for| *busy_for >= self.stall_timeout) else {
+            return snapshot;
+        };
+        self.replace_stalled_worker(busy_for);
+        PollSnapshot {
+            buttons: ButtonState::default(),
+            status: ConnectionStatus::NotResponding,
+        }
+    }
+
+    fn replace_stalled_worker(&mut self, busy_for: Duration) {
+        self.stalled.retain(|thread| !thread.is_finished());
+        if self.stalled.len() >= MAX_STALLED_WORKERS
+            && busy_for < self.stall_timeout * SLOW_RETRY_FACTOR
+        {
+            return;
+        }
+        match (self.spawn_worker)(self.addresses, ConnectionStatus::NotResponding) {
+            // Dropping the old command sender makes the stuck worker exit if it ever unblocks.
+            Ok(worker) => self
+                .stalled
+                .push(std::mem::replace(&mut self.worker, worker).thread),
+            Err(error) => log::error!("Failed to restart USB polling: {}", error),
+        }
     }
 }
 
 impl Drop for UsbPolling {
     fn drop(&mut self) {
-        let _ = self.commands.send(Command::Stop);
+        let _ = self.worker.commands.send(Command::Stop);
     }
 }
 
@@ -201,7 +283,24 @@ mod tests {
     use super::*;
     use crate::controller::pressed::Pressed;
     use std::sync::atomic::{AtomicUsize, Ordering};
-    use std::time::Instant;
+
+    impl UsbPolling {
+        fn start_with_client(
+            client: impl UsbClient + Send + 'static,
+            addresses: ControllerAddresses,
+            retry_delay: Duration,
+            poll_delay: Duration,
+        ) -> std::io::Result<Self> {
+            let mut client = Some(client);
+            Self::start_with(
+                move || client.take().expect("test client is single use"),
+                addresses,
+                retry_delay,
+                poll_delay,
+                Duration::from_secs(10),
+            )
+        }
+    }
 
     struct FakeClient {
         mode: Arc<AtomicUsize>,
@@ -227,8 +326,8 @@ mod tests {
         }
     }
 
-    fn wait_for(polling: &UsbPolling, predicate: impl Fn(PollSnapshot) -> bool) {
-        let deadline = Instant::now() + Duration::from_secs(2);
+    fn wait_for(polling: &mut UsbPolling, predicate: impl Fn(PollSnapshot) -> bool) {
+        let deadline = Instant::now() + Duration::from_secs(10);
         while !predicate(polling.snapshot()) {
             assert!(Instant::now() < deadline, "timed out waiting for USB state");
             thread::sleep(Duration::from_millis(5));
@@ -239,7 +338,7 @@ mod tests {
     fn no_device_is_visible_and_worker_recovers_after_connection_and_disconnection() {
         let mode = Arc::new(AtomicUsize::new(0));
         let polls = Arc::new(AtomicUsize::new(0));
-        let polling = UsbPolling::start_with_client(
+        let mut polling = UsbPolling::start_with_client(
             FakeClient {
                 mode: Arc::clone(&mode),
                 polls: Arc::clone(&polls),
@@ -253,7 +352,9 @@ mod tests {
         )
         .unwrap();
 
-        wait_for(&polling, |state| state.status == ConnectionStatus::NoDevice);
+        wait_for(&mut polling, |state| {
+            state.status == ConnectionStatus::NoDevice
+        });
         assert_eq!(
             polling.snapshot().status.message(),
             Some("No usb2snes device attached")
@@ -261,13 +362,15 @@ mod tests {
         assert_eq!(polls.load(Ordering::SeqCst), 0);
 
         mode.store(1, Ordering::SeqCst);
-        wait_for(&polling, |state| {
+        wait_for(&mut polling, |state| {
             state.status == ConnectionStatus::Connected
                 && state.buttons.iter().next() == Some(Pressed::A)
         });
 
         mode.store(2, Ordering::SeqCst);
-        wait_for(&polling, |state| state.status == ConnectionStatus::NoDevice);
+        wait_for(&mut polling, |state| {
+            state.status == ConnectionStatus::NoDevice
+        });
         assert_eq!(polling.snapshot().buttons.iter().next(), None);
     }
 
@@ -290,7 +393,7 @@ mod tests {
         }
         let (release, receiver) = mpsc::channel();
         let (started, ready) = mpsc::channel();
-        let polling = UsbPolling::start_with_client(
+        let mut polling = UsbPolling::start_with_client(
             BlockingClient {
                 release: receiver,
                 started,
@@ -306,7 +409,7 @@ mod tests {
         ready.recv_timeout(Duration::from_secs(1)).unwrap();
         assert_eq!(polling.snapshot().status, ConnectionStatus::Connecting);
         release.send(()).unwrap();
-        wait_for(&polling, |state| {
+        wait_for(&mut polling, |state| {
             state.status == ConnectionStatus::NoEndpoint
         });
     }
@@ -326,7 +429,7 @@ mod tests {
         }
 
         let (sent, received) = mpsc::channel();
-        let polling = UsbPolling::start_with_client(
+        let mut polling = UsbPolling::start_with_client(
             AddressClient(sent),
             ControllerAddresses {
                 address_low: 1,
@@ -385,7 +488,7 @@ mod tests {
                 other => panic!("unexpected message after empty device list: {other:?}"),
             }
         });
-        let polling = UsbPolling::start_with_client(
+        let mut polling = UsbPolling::start_with_client(
             RusbClient {
                 endpoint: USB2SnesEndpoint {
                     address: "127.0.0.1".into(),
@@ -401,11 +504,73 @@ mod tests {
             Duration::from_millis(10),
         )
         .unwrap();
-        wait_for(&polling, |state| state.status == ConnectionStatus::NoDevice);
+        wait_for(&mut polling, |state| {
+            state.status == ConnectionStatus::NoDevice
+        });
         assert_eq!(
             polling.snapshot().status.message(),
             Some("No usb2snes device attached")
         );
+        drop(polling);
+        server.join().unwrap();
+    }
+
+    #[test]
+    fn silent_server_is_reported_and_reconnected() {
+        use std::net::TcpListener;
+        use tungstenite::{accept, Message};
+
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let server = thread::spawn(move || {
+            let accept_until_first_read = || {
+                let (stream, _) = listener.accept().unwrap();
+                stream
+                    .set_read_timeout(Some(Duration::from_secs(2)))
+                    .unwrap();
+                let mut socket = accept(stream).unwrap();
+                socket.read().unwrap(); // Name
+                socket.read().unwrap(); // DeviceList
+                socket
+                    .send(Message::text(r#"{"Results":["SD2SNES"]}"#))
+                    .unwrap();
+                socket.read().unwrap(); // Attach
+                socket.read().unwrap(); // GetAddress
+                socket
+            };
+            // Keep enough sockets open without an answer to get past the stalled worker limit.
+            let _silent: Vec<_> = (0..=MAX_STALLED_WORKERS)
+                .map(|_| accept_until_first_read())
+                .collect();
+            let mut healthy = accept_until_first_read();
+            while healthy.send(Message::binary(vec![0x80, 0])).is_ok() && healthy.read().is_ok() {}
+        });
+        let endpoint = USB2SnesEndpoint {
+            address: "127.0.0.1".into(),
+            port,
+        };
+        let mut polling = UsbPolling::start_with(
+            move || RusbClient {
+                endpoint: endpoint.clone(),
+                client: None,
+            },
+            ControllerAddresses {
+                address_low: 0,
+                address_high: 1,
+            },
+            Duration::from_millis(10),
+            Duration::from_millis(10),
+            Duration::from_millis(300),
+        )
+        .unwrap();
+
+        wait_for(&mut polling, |state| {
+            state.status == ConnectionStatus::NotResponding
+        });
+        wait_for(&mut polling, |state| {
+            state.status == ConnectionStatus::Connected
+                && state.buttons.iter().next() == Some(Pressed::A)
+        });
         drop(polling);
         server.join().unwrap();
     }

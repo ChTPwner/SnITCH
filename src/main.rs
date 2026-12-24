@@ -10,9 +10,17 @@ use configuration::AppConfig;
 
 fn main() -> Result<(), Box<dyn Error>> {
     /* Setup Configs */
-    let config_path = env::args().nth(1);
-    let app_config = AppConfig::new(config_path)?;
-    app_config.init_logging()?;
+    let app_config = match load_config(env::args().nth(1)) {
+        Ok(config) => config,
+        Err(error) => {
+            // Windows releases and macOS app launches have no console to print to.
+            if let Err(log_error) = AppConfig::init_fallback_logging() {
+                eprintln!("Failed to initialize logging: {log_error}");
+            }
+            log::error!("Failed to start: {}", error);
+            return Err(error);
+        }
+    };
 
     let result = gpui_viewer::run(app_config);
 
@@ -23,4 +31,10 @@ fn main() -> Result<(), Box<dyn Error>> {
             Err(e)
         }
     }
+}
+
+fn load_config(path: Option<String>) -> Result<AppConfig, Box<dyn Error>> {
+    let config = AppConfig::new(path)?;
+    config.init_logging()?;
+    Ok(config)
 }

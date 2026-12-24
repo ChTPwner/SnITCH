@@ -175,6 +175,11 @@ The implementation evidence is in
 [commit 064c2ce](https://github.com/ChTPwner/SnITCH/commit/064c2ce), and
 [commit f5ee56f](https://github.com/ChTPwner/SnITCH/commit/f5ee56f).
 
+A later parity pass restored behavior that ggez provided: Esc quits, skins are
+drawn in physical pixels on scaled displays, and the app draws its own title
+bar when the desktop provides none (GNOME Wayland). The title bar still needs
+verification on GNOME, and the scaling on macOS and Windows.
+
 ### 4. Keep USB polling off the UI thread
 
 - [x] Check `rusb2snes::SyncClient` thread-safety and choose a worker/channel

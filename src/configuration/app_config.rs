@@ -66,13 +66,24 @@ impl AppConfig {
         if let Some(ref path) = self.log_path {
             Ok(path.clone())
         } else {
-            let config_dir_path = AppConfig::config_dir()?;
-            Ok(config_dir_path.join("SnITCH.log"))
+            Self::default_log_path()
         }
     }
 
+    fn default_log_path() -> Result<PathBuf, Box<dyn Error>> {
+        Ok(AppConfig::config_dir()?.join("SnITCH.log"))
+    }
+
     pub fn init_logging(&self) -> Result<(), Box<dyn Error>> {
-        let log_path = self.get_log_path()?;
+        Self::init_logging_at(&self.get_log_path()?)
+    }
+
+    /// Logs to the default location, for errors raised before the configured one is usable.
+    pub fn init_fallback_logging() -> Result<(), Box<dyn Error>> {
+        Self::init_logging_at(&Self::default_log_path()?)
+    }
+
+    fn init_logging_at(log_path: &Path) -> Result<(), Box<dyn Error>> {
         if let Some(parent) = log_path.parent() {
             create_dir_all(parent)?;
         }
@@ -89,7 +100,7 @@ impl AppConfig {
             })
             .level(log::LevelFilter::Info)
             .chain(std::io::stdout())
-            .chain(fern::log_file(&log_path)?)
+            .chain(fern::log_file(log_path)?)
             .apply()?;
 
         log::info!("Logging initialized. Log file: {}", log_path.display());
@@ -126,7 +137,7 @@ impl AppConfig {
             skin: SkinConfig {
                 skins_path: default_skins_dir_path,
                 skin_name: "skin_folder_name".to_string(),
-                skin_background: Some("skin_theme".to_string()),
+                skin_background: None,
             },
             usb2snes: Some(USB2SnesEndpoint::default()),
             log_path: Some(default_log_path),
@@ -156,6 +167,9 @@ impl AppConfig {
         });
         let json = serde_json::to_vec_pretty(&default_addresses)?;
 
+        if let Some(parent) = path.parent() {
+            create_dir_all(parent)?;
+        }
         let mut file = match OpenOptions::new().write(true).create_new(true).open(path) {
             Ok(file) => file,
             Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => return Ok(()),
@@ -195,14 +209,16 @@ mod tests {
 
     #[test]
     fn test_default_inputs_file_is_created_only_if_missing() {
-        let path = std::env::temp_dir().join(format!(
-            "snitch-inputs-{}-{}.json",
+        let dir = std::env::temp_dir().join(format!(
+            "snitch-inputs-{}-{}",
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
                 .unwrap()
                 .as_nanos()
         ));
+        // Neither directory exists yet, as on a first run with a custom config path.
+        let path = dir.join("config").join("inputs_addresses.json");
 
         AppConfig::create_default_inputs_file_at(&path).unwrap();
         let contents = read_to_string(&path).unwrap();
@@ -224,6 +240,6 @@ mod tests {
         AppConfig::create_default_inputs_file_at(&path).unwrap();
         assert_eq!(read_to_string(&path).unwrap(), existing_contents);
 
-        std::fs::remove_file(path).unwrap();
+        std::fs::remove_dir_all(dir).unwrap();
     }
 }

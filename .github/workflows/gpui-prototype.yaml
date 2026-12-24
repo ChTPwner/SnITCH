@@ -52,20 +52,20 @@ jobs:
       - name: Build GPUI prototype
         run: cargo build --example ${{ matrix.example }} --features gpui-prototype
 
-      - name: Check current application
-        run: cargo check --bin SnITCH
+      - name: Build current application
+        run: cargo build --bin SnITCH
 
-      - name: Stage Linux and Windows prototype assets
+      - name: Stage Linux and Windows assets
         if: ${{ runner.os == 'Linux' || runner.os == 'Windows' }}
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p prototype-assets
           if [[ "$RUNNER_OS" == "Linux" ]]; then
-            source=target/debug/examples/linux_gpui_prototype
+            source=target/debug/SnITCH
             asset=prototype-assets/SnITCH-linux-x86_64
           else
-            source=target/debug/examples/linux_gpui_prototype.exe
+            source=target/debug/SnITCH.exe
             asset=prototype-assets/SnITCH-windows-x86_64.exe
           fi
           cp "$source" "$asset"
@@ -102,7 +102,34 @@ jobs:
           test "$(readlink "$fixture/mount/Applications")" = /Applications
           codesign --verify --deep --strict "$fixture/mount/SnITCH.app"
 
-      - name: Launch Linux GPUI prototype on X11
+      - name: Prepare Linux smoke test skin and settings
+        if: ${{ runner.os == 'Linux' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          skin=smoke/skins/valid1
+          mkdir -p "$skin"
+          cp test_files/skins/valid1/skin.xml "$skin/"
+          for name in background circle L R select up down left right; do
+            cp images/icon.png "$skin/$name.png"
+          done
+          cat > smoke/settings.toml <<EOF
+          log_path = '$PWD/smoke/SnITCH.log'
+
+          [controller]
+          input_config_path = '$PWD/confs/Defaults.json'
+          layout = 'Default'
+
+          [skin]
+          skins_path = '$PWD/smoke/skins'
+          skin_name = 'valid1'
+
+          [usb2snes]
+          address = '127.0.0.1'
+          port = 1
+          EOF
+
+      - name: Launch SnITCH on X11
         if: ${{ runner.os == 'Linux' }}
         shell: bash
         run: |
@@ -112,17 +139,20 @@ jobs:
           trap 'kill "$xvfb_pid" 2>/dev/null || true' EXIT
           sleep 1
 
+          rm -f smoke/SnITCH.log
           set +e
           DISPLAY=:99 timeout --signal=TERM 10s \
-            prototype-assets/SnITCH-linux-x86_64
+            prototype-assets/SnITCH-linux-x86_64 smoke/settings.toml
           status=$?
           set -e
           if [[ "$status" -ne 124 ]]; then
-            echo "X11 prototype exited before the timeout (status $status)" >&2
+            echo "SnITCH exited before the timeout on X11 (status $status)" >&2
             exit 1
           fi
+          # Logged by the window's refresh loop, as no usb2snes server is running.
+          grep -q "Not connected to usb2snes websocket" smoke/SnITCH.log
 
-      - name: Launch Linux GPUI prototype on Wayland
+      - name: Launch SnITCH on Wayland
         if: ${{ runner.os == 'Linux' }}
         shell: bash
         run: |
@@ -148,13 +178,15 @@ jobs:
           done
           test -S "$runtime_dir/snitch-wayland"
 
+          rm -f smoke/SnITCH.log
           set +e
           WAYLAND_DISPLAY=snitch-wayland XDG_RUNTIME_DIR="$runtime_dir" \
             timeout --signal=TERM 10s \
-            prototype-assets/SnITCH-linux-x86_64
+            prototype-assets/SnITCH-linux-x86_64 smoke/settings.toml
           status=$?
           set -e
           if [[ "$status" -ne 124 ]]; then
-            echo "Wayland prototype exited before the timeout (status $status)" >&2
+            echo "SnITCH exited before the timeout on Wayland (status $status)" >&2
             exit 1
           fi
+          grep -q "Not connected to usb2snes websocket" smoke/SnITCH.log

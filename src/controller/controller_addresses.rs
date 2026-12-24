@@ -23,6 +23,11 @@ pub struct ControllerAddresses {
 }
 
 impl ControllerAddresses {
+    /// Both bytes are read in one request spanning them, so they must differ and be close.
+    pub fn is_readable(&self) -> bool {
+        (1..255).contains(&self.address_low.abs_diff(self.address_high))
+    }
+
     pub fn pushed(&self, client: &mut SyncClient) -> Result<ButtonState, Box<dyn Error>> {
         let base_address = std::cmp::min(self.address_low, self.address_high);
         let offset_low = self.address_low.saturating_sub(base_address) as usize;

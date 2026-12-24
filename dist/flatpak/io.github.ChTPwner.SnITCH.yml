@@ -23,14 +23,15 @@ modules:
   - name: SnITCH
     buildsystem: simple
     build-commands:
-      - install -Dm755 SnITCH-linux-amd64 /app/bin/SnITCH
+      - install -Dm755 SnITCH-linux-x86_64 /app/bin/SnITCH
       - install -Dm644 dist/flatpak/io.github.ChTPwner.SnITCH.desktop /app/share/applications/io.github.ChTPwner.SnITCH.desktop
       - install -Dm644 dist/flatpak/io.github.ChTPwner.SnITCH.metainfo.xml /app/share/metainfo/io.github.ChTPwner.SnITCH.metainfo.xml
-      - install -Dm644 images/icon.png /app/share/icons/hicolor/128x128/apps/io.github.ChTPwner.SnITCH.png
+      - install -Dm644 dist/flatpak/io.github.ChTPwner.SnITCH.png /app/share/icons/hicolor/512x512/apps/io.github.ChTPwner.SnITCH.png
     sources:
+      # Point the version and checksum at a published release before running the workflow.
       - type: file
-        url: https://github.com/ChTPwner/SnITCH/releases/download/v0.3.4/SnITCH-linux-amd64
+        url: https://github.com/ChTPwner/SnITCH/releases/download/v0.3.4/SnITCH-linux-x86_64
         sha256: <sha256-of-the-release-asset>
-        dest-filename: SnITCH-linux-amd64
+        dest-filename: SnITCH-linux-x86_64
       - type: dir
         path: ../..

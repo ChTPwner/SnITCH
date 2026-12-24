@@ -64,10 +64,10 @@ model.
 
 ## Useful code boundaries
 
-- `src/main.rs`: current ggez context creation and application entry point.
-- `src/input_viewer.rs`: current rendering, shortcuts, window title/size, and USB polling integration.
-- `src/skins/`: ggez-dependent image loading and skin/background descriptions.
-- `src/controller/`: button state, layout selection, and synchronous USB reads.
+- `src/main.rs`: configuration and logging startup.
+- `src/gpui_viewer.rs`: rendering, shortcuts, and window title/size.
+- `src/skins/`: skin/background descriptions and GPUI image loading.
+- `src/controller/`: button state, layout selection, and the USB polling worker.
 - `Cargo.toml`: framework dependencies.
 - `.github/workflows/` and `dist/`: CI, release, and platform packaging.
 

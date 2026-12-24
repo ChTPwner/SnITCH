@@ -40,6 +40,9 @@ You can find great skins here:
 
 Download SnITCH from the [latest GitHub release](https://github.com/ChTPwner/SnITCH/releases/latest).
 
+The file names below apply to releases after v1.0.0. Releases up to v1.0.0 use
+`amd64` instead of `x86_64` and ship macOS binaries rather than DMGs.
+
 ### Windows
 
 1. Download `SnITCH-windows-x86_64.exe`.
@@ -51,9 +54,7 @@ Only continue if you downloaded the file from the official release link above.
 
 ### macOS
 
-1. Determine whether your Mac uses Apple Silicon or Intel:
-   - Apple Silicon: download `SnITCH-arm64.dmg`
-   - Intel: download `SnITCH-x86_64.dmg`
+1. Download `SnITCH-arm64.dmg` (Apple Silicon only; Intel Macs are not supported).
 2. Open the DMG file and drag `SnITCH.app` into `/Applications`.
 3. Copy the settings template files included to where you want them to be
 4. Update the templates with your personal configuration. [Section Title](#configuration)
@@ -64,7 +65,10 @@ If Gatekeeper blocks the app, open **System Settings > Privacy & Security**, all
 
 ### Linux
 
-#### Flatpak (recommended)
+#### Flatpak (not published yet)
+
+The Flatpak repository is not online yet, so the commands below will fail until
+it is. Use the Arch package or the direct binary in the meantime.
 
 Add the official SnITCH repository and install the application:
 
@@ -94,7 +98,7 @@ yay -S snitch-input-display
 ```
 
 The package update workflow starts when a version tag is created.
-It waits for the `SnITCH-linux-amd64` release asset before publishing.
+It waits for the `SnITCH-linux-x86_64` release asset before publishing.
 Prerelease tags such as `v1.0.1-rc2` are published with an Arch-compatible package version (`1.0.1rc2`).
 Repository maintainers must configure the `AUR_SSH_PRIVATE_KEY` Actions secret with an authorized SSH key.
 
@@ -152,9 +156,10 @@ layout = "Default"
 skins_path = 'C:\Users\example\Documents\squabbler-retrospy-nintendospy-skins\skins'
 # skins_name: Folder name of the skin you want to use
 skin_name = "snes-super-famicom-squabbler"
-# skins_theme = value of '<background name> you want to use, found in the theme's xml file'
+# skin_background: optional <background name> to use, found in the skin's xml file.
+# Defaults to the first background of the skin.
 # ex: <background name="Black" image="input-display-overlay-famicom.png" />
-skin_theme = "Black"
+skin_background = "Black"
 
 # the usb2snes parameters are not required,
 # but can be used to connect to a non localhost usb2snes endpoint
@@ -166,20 +171,11 @@ port = 23074
 
 [Settings file example can be found here](./confs/settings.toml)
 
-SnITCH displays a connection status when the usb2snes service is unavailable
-or no usb2snes device is attached, and retries automatically.
+If SnITCH cannot load the settings file or open the configured log file, the
+error is written to `SnITCH.log` in the default location above.
 
-### For Linux and MacOS
-
-Dont forget to set the correct permission on the file to allow it to execute
-
-```sh
-$ cd /path/to/snes_input_viewer/folder
-# Linux
-$ chmod +x snes_input_display_linux_amd64
-# MacOS
-$ chmod +x snes_input_display_mac_amd64
-```
+SnITCH displays a connection status when the usb2snes service is unavailable,
+stops responding, or has no usb2snes device attached, and retries automatically.
 
 ## Keyboard shortcurts (aka. Your introduction to vim motions... :D)
 
@@ -188,6 +184,12 @@ $ chmod +x snes_input_display_mac_amd64
 - h = select the previous available retroskin
 - l = select the next available retroskin
 - b = select the next available background for your chosen Retroskin
+- Esc = quit
+
+Skins are drawn at their native pixel size, regardless of the display scaling.
+
+Skins that fail to load are skipped, with the reason written to the log file.
+An on-screen error stays visible until the next shortcut.
 
 > [!WARNING]
 > Changing skin under Wayland is buggy and might not work as expected.
