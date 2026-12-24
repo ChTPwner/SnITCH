@@ -141,6 +141,8 @@ impl GpuiViewer {
                 }) {
                     self.state.error_message =
                         Some(format!("Error changing background: {}", error));
+                } else {
+                    self.resize_for_skin(window);
                 }
             }
             "h" => {

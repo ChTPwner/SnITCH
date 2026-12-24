@@ -151,7 +151,9 @@ uses the existing configuration and USB polling worker while the default build
 continues to use ggez pending full startup and release-channel migration. The
 feature-gated viewer renders the framework-neutral skin descriptors through
 GPUI image handles and refreshes button/connection state independently of USB
-operations.
+operations. Background cycling also resizes the window to the newly selected
+background's native dimensions, avoiding crops when themes have different
+sizes.
 
 **Linux smoke test (2026-12-24):** The GPUI binary opened with the configured
 `Super Metroid Emu` layout and rendered the configured 320x120 skin background.

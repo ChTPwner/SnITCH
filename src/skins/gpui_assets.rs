@@ -80,7 +80,7 @@ mod tests {
 
         let image = load_gpui_image(&path, (7, 5)).unwrap();
         assert_eq!(image.format, ImageFormat::Png);
-        assert!(image.bytes.is_empty());
+        assert_eq!(image.bytes, std::fs::read(&path).unwrap());
 
         std::fs::remove_dir_all(dir).unwrap();
     }
