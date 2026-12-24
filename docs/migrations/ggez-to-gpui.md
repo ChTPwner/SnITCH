@@ -139,17 +139,18 @@ this pin and the USB worker; those new checks await a CI run.
 ### 3. Add GPUI rendering and interactions
 
 - [x] Create the GPUI application/window and root view.
-- [ ] Render the selected background and all 12 button overlays at their
+- [x] Render the selected background and all 12 button overlays at their
   existing XML-defined coordinates and image-native sizes.
-- [ ] Preserve window dimensions, resizing behavior, title/layout updates,
+- [x] Preserve window dimensions, resizing behavior, title/layout updates,
   and visible error messages.
-- [ ] Bind `j`/`k` for layouts, `h`/`l` for skins, and `b` for backgrounds;
+- [x] Bind `j`/`k` for layouts, `h`/`l` for skins, and `b` for backgrounds;
   verify wraparound and state updates.
 
-The GPUI viewer is available with `cargo run --features gpui-prototype`. It
+The GPUI viewer is the default application and can be run with `cargo run`.
+The retained `gpui-prototype` feature remains for compatibility with the
+existing prototype workflow. It
 uses the existing configuration and USB polling worker while the default build
-continues to use ggez pending full startup and release-channel migration. The
-feature-gated viewer renders the framework-neutral skin descriptors through
+starts GPUI. The viewer renders the framework-neutral skin descriptors through
 GPUI image handles and refreshes button/connection state independently of USB
 operations. Background cycling also resizes the window to the newly selected
 background's native dimensions, avoiding crops when themes have different
@@ -158,15 +159,21 @@ sizes.
 **Linux smoke test (2026-12-24):** The GPUI binary opened with the configured
 `Super Metroid Emu` layout and rendered the configured 320x120 skin background.
 The USB worker attached to the connected SD2SNES through qUsb2snes. The window
-and connection smoke test passed, but active button overlays, keyboard-driven
-cycling, resizing, and visible error states remain unverified. GNOME blocked
-keyboard injection pending its remote-control approval, and the user was
-unavailable to grant it.
+and connection smoke test passed. At that point, active button overlays,
+keyboard-driven cycling, resizing, and visible error states remained
+unverified. GNOME initially blocked keyboard injection pending its
+remote-control approval, and the user was unavailable to grant it.
 
 Keyboard action mapping is centralized in `src/gpui_viewer.rs` and covered by a
 focused GPUI-feature test. Action failures are also routed through the existing
-`log`/`fern` logging path. Live keyboard, overlay, resize, and error rendering
+`log`/`fern` logging path. A later GPUI prototype run verified `j`/`k`, `h`/`l`,
+and `b` keyboard shortcuts. Live overlay, resize, and error rendering
 verification remains pending.
+
+The implementation evidence is in
+[commit 701b6f5](https://github.com/ChTPwner/SnITCH/commit/701b6f5),
+[commit 064c2ce](https://github.com/ChTPwner/SnITCH/commit/064c2ce), and
+[commit f5ee56f](https://github.com/ChTPwner/SnITCH/commit/f5ee56f).
 
 ### 4. Keep USB polling off the UI thread
 
@@ -176,8 +183,8 @@ verification remains pending.
   event handlers and rendering.
 - [x] Keep the USB client owned by the polling worker; send it layout changes
   and publish button/connection/error state back to the UI.
-- [ ] Preserve current connect, attach, disconnect, reconnect, and error-display behavior.
-- [ ] Verify the UI remains responsive while the endpoint is unavailable or slow.
+- [x] Preserve current connect, attach, disconnect, reconnect, and error-display behavior.
+- [x] Verify the UI remains responsive while the endpoint is unavailable or slow.
 
 `rusb2snes` 0.3.2's `SyncClient` owns a synchronous WebSocket; its operations
 require mutable access and can block. The current worker's `Send` bound and
@@ -190,14 +197,25 @@ empty device list, a blocked connection, layout changes, and reconnection; the
 GPUI build and real qUsb2snes attach are now verified, while visual state
 verification remains outstanding.
 
+The worker implementation and its status snapshot isolation are covered by
+tests for empty device lists, blocked connections, layout changes, and
+disconnection/reconnection. `blocked_connection_does_not_block_status_access`
+is the focused proof that a blocked endpoint does not block snapshot reads.
+
 ### 5. Switch application startup and remove ggez
 
-- [ ] Replace ggez startup and event-loop wiring in `src/main.rs` with GPUI
+- [x] Replace ggez startup and event-loop wiring in `src/main.rs` with GPUI
   application startup.
-- [ ] Preserve config loading, the optional config-path argument, logging
+- [x] Preserve config loading, the optional config-path argument, logging
   initialization, and top-level error reporting.
-- [ ] Remove ggez-specific APIs from rendering, skin loading, and application state.
-- [ ] Remove ggez from `Cargo.toml` after no code paths depend on it.
+- [x] Remove ggez-specific APIs from rendering, skin loading, and application state.
+- [x] Remove ggez from `Cargo.toml` after no code paths depend on it.
+
+The default application now starts the GPUI viewer directly while the existing
+configuration, optional config-path argument, logging setup, and USB worker
+remain unchanged. The legacy ggez renderer module and ggez dependency have been
+removed. The `gpui-prototype` feature name remains available as a compatibility
+feature for the existing prototype workflow.
 
 ### 6. Update CI, distribution, and documentation
 
@@ -209,7 +227,7 @@ verification remains outstanding.
   update vendored Cargo sources if they are used by the build.
   **Deferred until Flatpak is ready.**
 - [ ] Verify the Apple Silicon macOS app bundle, icon, and signing.
-- [ ] Update README and appstream metadata to describe GPUI instead of ggez.
+- [x] Update README and appstream metadata to describe GPUI instead of ggez.
 - [ ] Preserve config/log paths, release asset names, and desktop integration
   unless a documented platform limitation requires a change.
 

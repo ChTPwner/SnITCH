@@ -5,7 +5,7 @@
 Displays your SNES input reading directly from the console data.
 SnITCH reads controller state from SNES memory via a usb2snes device; it does
 not connect directly to a controller.
-Built in Rust with [ggez](https://ggez.rs).
+Built in Rust with [GPUI](https://www.gpui.rs/).
 
 Completely compatible with the [RetroSpy](https://retro-spy.com) Skin format for Super Nintendo controllers.
 

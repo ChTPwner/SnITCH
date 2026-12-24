@@ -1315,19 +1315,6 @@
     {
         "type": "archive",
         "archive-type": "tar-gzip",
-        "url": "https://static.crates.io/crates/ggez/ggez-0.9.3.crate",
-        "sha256": "faa9c608ac25c61dd7dc4b04201179373e8fe0cfa0a3801690d1341e2149c871",
-        "dest": "cargo/vendor/ggez-0.9.3"
-    },
-    {
-        "type": "inline",
-        "contents": "{\"package\": \"faa9c608ac25c61dd7dc4b04201179373e8fe0cfa0a3801690d1341e2149c871\", \"files\": {}}",
-        "dest": "cargo/vendor/ggez-0.9.3",
-        "dest-filename": ".cargo-checksum.json"
-    },
-    {
-        "type": "archive",
-        "archive-type": "tar-gzip",
         "url": "https://static.crates.io/crates/gif/gif-0.13.3.crate",
         "sha256": "4ae047235e33e2829703574b54fdec96bfbad892062d97fed2f76022287de61b",
         "dest": "cargo/vendor/gif-0.13.3"
