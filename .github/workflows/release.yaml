@@ -62,7 +62,7 @@ jobs:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
     - name: Run cargo build --release
-      run: cargo build --release --locked
+      run: cargo build --release
       env:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
